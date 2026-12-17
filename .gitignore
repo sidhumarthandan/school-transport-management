@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Environment secrets (commit .env.example only)
+.env
+.env.local
+.env.*.local
+backend/.env
+mobile/.env
+
+# Build & cache outputs
+backend/dist/
+mobile/.expo/
+mobile/dist/
+mobile/web-build/
+*.tsbuildinfo
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Temporary collaboration exports
+*.bundle
+*.patch
+*.zip

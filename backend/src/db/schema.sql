@@ -1,0 +1,146 @@
+CREATE TABLE IF NOT EXISTS schools (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(160) NOT NULL,
+  campus_name VARCHAR(160) NOT NULL,
+  emergency_phone VARCHAR(30) NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS users (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  school_id INT NOT NULL,
+  full_name VARCHAR(120) NOT NULL,
+  email VARCHAR(160) NOT NULL UNIQUE,
+  phone VARCHAR(30) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_users_school FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS user_roles (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  role ENUM('admin', 'driver', 'attendant', 'parent') NOT NULL,
+  is_primary TINYINT(1) NOT NULL DEFAULT 0,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uniq_user_role (user_id, role),
+  CONSTRAINT fk_user_roles_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS password_resets (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  reset_code VARCHAR(12) NOT NULL,
+  expires_at DATETIME NOT NULL,
+  used_at DATETIME NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_password_resets_user (user_id),
+  CONSTRAINT fk_password_resets_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS vehicles (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  school_id INT NOT NULL,
+  bus_code VARCHAR(32) NOT NULL,
+  registration_number VARCHAR(40) NOT NULL UNIQUE,
+  capacity INT NOT NULL DEFAULT 40,
+  status ENUM('on_road', 'idle', 'maintenance') NOT NULL DEFAULT 'on_road',
+  gps_status ENUM('live', 'stale', 'offline') NOT NULL DEFAULT 'live',
+  last_gps_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_vehicles_school FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS routes (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  school_id INT NOT NULL,
+  code VARCHAR(32) NOT NULL,
+  name VARCHAR(160) NOT NULL,
+  CONSTRAINT fk_routes_school FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS route_stops (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  route_id INT NOT NULL,
+  stop_order INT NOT NULL,
+  name VARCHAR(160) NOT NULL,
+  scheduled_time VARCHAR(20) NOT NULL,
+  CONSTRAINT fk_route_stops_route FOREIGN KEY (route_id) REFERENCES routes(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS trips (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  school_id INT NOT NULL,
+  route_id INT NOT NULL,
+  vehicle_id INT NOT NULL,
+  driver_id INT NOT NULL,
+  attendant_id INT NULL,
+  trip_type ENUM('morning_pickup', 'afternoon_drop') NOT NULL DEFAULT 'morning_pickup',
+  status ENUM('scheduled', 'in_progress', 'delayed', 'completed') NOT NULL DEFAULT 'scheduled',
+  scheduled_start VARCHAR(20) NOT NULL,
+  next_stop_name VARCHAR(160) NOT NULL,
+  delay_minutes INT NOT NULL DEFAULT 0,
+  checklist_done TINYINT(1) NOT NULL DEFAULT 0,
+  CONSTRAINT fk_trips_school FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE,
+  CONSTRAINT fk_trips_route FOREIGN KEY (route_id) REFERENCES routes(id) ON DELETE CASCADE,
+  CONSTRAINT fk_trips_vehicle FOREIGN KEY (vehicle_id) REFERENCES vehicles(id) ON DELETE CASCADE,
+  CONSTRAINT fk_trips_driver FOREIGN KEY (driver_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_trips_attendant FOREIGN KEY (attendant_id) REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS students (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  school_id INT NOT NULL,
+  parent_id INT NOT NULL,
+  full_name VARCHAR(120) NOT NULL,
+  grade_section VARCHAR(40) NOT NULL,
+  route_id INT NOT NULL,
+  pickup_stop_id INT NOT NULL,
+  boarding_status ENUM('pending', 'boarded', 'dropped', 'absent') NOT NULL DEFAULT 'pending',
+  eta_minutes INT NOT NULL DEFAULT 8,
+  CONSTRAINT fk_students_school FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE,
+  CONSTRAINT fk_students_parent FOREIGN KEY (parent_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_students_route FOREIGN KEY (route_id) REFERENCES routes(id) ON DELETE CASCADE,
+  CONSTRAINT fk_students_stop FOREIGN KEY (pickup_stop_id) REFERENCES route_stops(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS transport_requests (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  school_id INT NOT NULL,
+  parent_id INT NOT NULL,
+  student_id INT NOT NULL,
+  request_type ENUM('leave', 'pickup_change') NOT NULL,
+  status ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
+  reason VARCHAR(255) NOT NULL,
+  effective_date DATE NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_requests_school FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE,
+  CONSTRAINT fk_requests_parent FOREIGN KEY (parent_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_requests_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS incidents (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  school_id INT NOT NULL,
+  trip_id INT NULL,
+  reported_by INT NOT NULL,
+  severity ENUM('sos', 'high', 'medium') NOT NULL DEFAULT 'medium',
+  title VARCHAR(180) NOT NULL,
+  status ENUM('open', 'resolved') NOT NULL DEFAULT 'open',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_incidents_school FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE,
+  CONSTRAINT fk_incidents_trip FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE SET NULL,
+  CONSTRAINT fk_incidents_user FOREIGN KEY (reported_by) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS alerts (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  school_id INT NOT NULL,
+  role_target ENUM('admin', 'driver', 'attendant', 'parent', 'all') NOT NULL DEFAULT 'all',
+  title VARCHAR(160) NOT NULL,
+  message VARCHAR(255) NOT NULL,
+  severity ENUM('info', 'warning', 'critical') NOT NULL DEFAULT 'info',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_alerts_school FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE
+);
