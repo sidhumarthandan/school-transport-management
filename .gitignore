@@ -7,9 +7,11 @@ node_modules/
 .env.*.local
 backend/.env
 mobile/.env
+admin-web/.env
 
 # Build & cache outputs
 backend/dist/
+admin-web/dist/
 mobile/.expo/
 mobile/dist/
 mobile/web-build/
