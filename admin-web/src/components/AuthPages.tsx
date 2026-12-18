@@ -34,7 +34,7 @@ export function AdminAuthView({
         body: JSON.stringify({ identifier: identifier.trim(), password }),
       });
 
-      if (!res.user.roles.includes('admin')) {
+      if (res.user.role !== 'admin') {
         throw new Error('Only Admin accounts can access the web Admin Panel.');
       }
 
@@ -60,12 +60,14 @@ export function AdminAuthView({
           body: JSON.stringify({ identifier: identifier.trim() }),
         }
       );
+      if (res.devResetCode) {
+        console.log(`[PASSWORD RESET CODE] for ${identifier.trim()}: ${res.devResetCode}`);
+      }
       setInfo(
-        res.devResetCode
-          ? `${res.message} (SMTP not configured — Dev Code: ${res.devResetCode})`
-          : res.message
+        res.emailSent
+          ? res.message
+          : 'Reset code generated and logged to the console (notification service not configured yet).'
       );
-      if (res.devResetCode) setResetCode(res.devResetCode);
       setView('reset');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to send reset code');
@@ -124,7 +126,7 @@ export function AdminAuthView({
               <label>Admin Email or Phone</label>
               <input
                 type="text"
-                placeholder="admin@gmail.com"
+                placeholder="master@gmail.com"
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
                 required
@@ -158,12 +160,12 @@ export function AdminAuthView({
           </form>
         ) : view === 'forgot' ? (
           <form className="form-stack" onSubmit={handleForgot}>
-            <p className="muted">Enter your admin email to receive a 6-digit password reset code via Gmail.</p>
+            <p className="muted">Enter your admin email to receive a 6-digit password reset code.</p>
             <div className="field">
               <label>Admin Email or Phone</label>
               <input
                 type="text"
-                placeholder="admin@gmail.com"
+                placeholder="master@gmail.com"
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
                 required
@@ -240,19 +242,26 @@ export function ForceChangePasswordView({
   onCompleted: (updatedUser: AuthUser) => void;
   onLogout: () => void;
 }) {
-  const [code, setCode] = useState(initialVerification?.devVerificationCode || '');
+  const [code, setCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [resending, setResending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [statusMsg, setStatusMsg] = useState<string>(
-    initialVerification?.emailSent
-      ? `A 6-digit verification code has been sent to ${user.email}.`
-      : initialVerification?.devVerificationCode
-      ? `Gmail SMTP not configured yet — Dev Verification Code: ${initialVerification.devVerificationCode}`
-      : `Click "Send Verification Code" to email a 6-digit code to ${user.email}.`
-  );
+  const [statusMsg, setStatusMsg] = useState<string>(() => {
+    if (initialVerification?.devVerificationCode) {
+      console.log(
+        `[FIRST-LOGIN VERIFICATION CODE] for ${user.email}: ${initialVerification.devVerificationCode}`
+      );
+    }
+    if (initialVerification?.emailSent) {
+      return `A 6-digit verification code has been sent to ${user.email}.`;
+    }
+    if (initialVerification) {
+      return `A 6-digit verification code for ${user.email} has been logged to the console.`;
+    }
+    return `Click "Send / Resend Code" to generate a 6-digit verification code for ${user.email}.`;
+  });
 
   const handleResend = async () => {
     setError(null);
@@ -264,12 +273,16 @@ export function ForceChangePasswordView({
         devVerificationCode?: string;
       }>('/api/auth/send-first-change-code', { method: 'POST' });
 
+      if (res.devVerificationCode) {
+        console.log(
+          `[FIRST-LOGIN VERIFICATION CODE] for ${user.email}: ${res.devVerificationCode}`
+        );
+      }
       setStatusMsg(
-        res.devVerificationCode
-          ? `Gmail SMTP not configured yet — Dev Verification Code: ${res.devVerificationCode}`
-          : res.message
+        res.emailSent
+          ? res.message
+          : `A 6-digit verification code for ${user.email} has been logged to the console.`
       );
-      if (res.devVerificationCode) setCode(res.devVerificationCode);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to send code');
     } finally {

@@ -6,9 +6,9 @@ export interface AuthTokenPayload {
   userId: number;
   schoolId: number;
   email: string;
-  roles: UserRole[];
-  activeRole: UserRole;
+  role: UserRole;
   mustChangePassword: boolean;
+  isSuperAdmin?: boolean;
 }
 
 export interface AuthenticatedRequest extends Request {

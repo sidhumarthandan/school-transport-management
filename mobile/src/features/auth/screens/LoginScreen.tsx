@@ -90,7 +90,7 @@ export function LoginScreen({ navigation, route }: Props) {
             <AppInput
               label="Email or Phone"
               icon="person-outline"
-              placeholder="e.g. parent@schoolbus.edu"
+              placeholder="e.g. user@gmail.com"
               autoCapitalize="none"
               keyboardType="email-address"
               value={identifier}

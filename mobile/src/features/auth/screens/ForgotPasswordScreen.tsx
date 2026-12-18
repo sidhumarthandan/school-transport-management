@@ -15,7 +15,6 @@ export function ForgotPasswordScreen({ navigation, route }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
-  const [devResetCode, setDevResetCode] = useState<string | undefined>(undefined);
 
   const handleRequestCode = async () => {
     setError(null);
@@ -28,12 +27,21 @@ export function ForgotPasswordScreen({ navigation, route }: Props) {
 
     try {
       setLoading(true);
-      const res = await apiRequest<{ message: string; devResetCode?: string }>('/api/auth/forgot-password', {
-        method: 'POST',
-        body: JSON.stringify({ identifier: identifier.trim() }),
-      });
-      setInfoMessage(res.message);
-      setDevResetCode(res.devResetCode);
+      const res = await apiRequest<{ message: string; emailSent?: boolean; devResetCode?: string }>(
+        '/api/auth/forgot-password',
+        {
+          method: 'POST',
+          body: JSON.stringify({ identifier: identifier.trim() }),
+        }
+      );
+      if (res.devResetCode) {
+        console.log(`[PASSWORD RESET CODE] for ${identifier.trim()}: ${res.devResetCode}`);
+      }
+      setInfoMessage(
+        res.emailSent
+          ? res.message
+          : 'Reset code generated and logged to the console (notifications not configured yet).'
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to send reset code');
     } finally {
@@ -64,9 +72,6 @@ export function ForgotPasswordScreen({ navigation, route }: Props) {
           {infoMessage ? (
             <View style={styles.infoBanner}>
               <Text style={styles.infoText}>{infoMessage}</Text>
-              {devResetCode ? (
-                <Text style={styles.codePreview}>Dev Reset Code: {devResetCode}</Text>
-              ) : null}
             </View>
           ) : null}
 
@@ -74,7 +79,7 @@ export function ForgotPasswordScreen({ navigation, route }: Props) {
             <AppInput
               label="Registered Email or Phone"
               icon="mail-outline"
-              placeholder="e.g. driver@schoolbus.edu"
+              placeholder="e.g. user@gmail.com"
               autoCapitalize="none"
               value={identifier}
               onChangeText={setIdentifier}
@@ -95,7 +100,6 @@ export function ForgotPasswordScreen({ navigation, route }: Props) {
                 onPress={() =>
                   navigation.navigate('ResetPassword', {
                     identifier: identifier.trim(),
-                    devResetCode,
                   })
                 }
               />

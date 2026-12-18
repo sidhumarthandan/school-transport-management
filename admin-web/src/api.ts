@@ -9,9 +9,9 @@ export interface AuthUser {
   schoolId: number;
   schoolName: string;
   campusName: string;
-  roles: string[];
-  activeRole: string;
+  role: string;
   mustChangePassword: boolean;
+  isSuperAdmin?: boolean;
 }
 
 export interface VerificationInfo {

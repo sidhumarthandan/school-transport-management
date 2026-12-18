@@ -35,6 +35,9 @@ export class JwtAuthGuard implements CanActivate {
     const token = authHeader.slice('Bearer '.length).trim();
     try {
       const decoded = jwt.verify(token, getJwtSecret()) as AuthTokenPayload;
+      if (!decoded?.role) {
+        throw new UnauthorizedException('Session expired. Please sign in again.');
+      }
       request.user = decoded;
     } catch {
       throw new UnauthorizedException('Invalid or expired session token');
