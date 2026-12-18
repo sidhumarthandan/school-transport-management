@@ -27,6 +27,15 @@ export async function initializeDatabase(): Promise<void> {
 
   const schemaSql = fs.readFileSync(path.resolve(__dirname, 'schema.sql'), 'utf8');
   await connection.query(schemaSql);
+  await connection.query(
+    `ALTER TABLE users
+       ADD COLUMN IF NOT EXISTS must_change_password TINYINT(1) NOT NULL DEFAULT 0 AFTER password_hash,
+       ADD COLUMN IF NOT EXISTS created_by INT NULL AFTER must_change_password;`
+  );
+  await connection.query(
+    `ALTER TABLE password_resets
+       ADD COLUMN IF NOT EXISTS purpose ENUM('password_reset', 'first_login') NOT NULL DEFAULT 'password_reset' AFTER reset_code;`
+  );
   await connection.end();
 
   console.log(`Database "${dbName}" and tables initialized successfully.`);

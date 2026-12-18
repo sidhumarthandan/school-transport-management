@@ -11,19 +11,12 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, ROLE_THEMES } from '../../../core/theme/colors';
+import { COLORS } from '../../../core/theme/colors';
 import { AppButton, AppInput } from '../../../shared/components/UI';
 import { useAuth } from '../../../store/authStore';
-import { AuthStackParamList, UserRole } from '../../../types/navigation.types';
+import { AuthStackParamList } from '../../../types/navigation.types';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'Login'>;
-
-const DEMO_ACCOUNTS: { role: UserRole; label: string; email: string }[] = [
-  { role: 'admin', label: 'Admin', email: 'admin@schoolbus.edu' },
-  { role: 'driver', label: 'Driver', email: 'driver@schoolbus.edu' },
-  { role: 'attendant', label: 'Attendant', email: 'attendant@schoolbus.edu' },
-  { role: 'parent', label: 'Parent', email: 'parent@schoolbus.edu' },
-];
 
 export function LoginScreen({ navigation, route }: Props) {
   const { login } = useAuth();
@@ -60,12 +53,6 @@ export function LoginScreen({ navigation, route }: Props) {
     } finally {
       setLoading(false);
     }
-  };
-
-  const applyDemoUser = (email: string) => {
-    setIdentifier(email);
-    setPassword('Password@123');
-    setError(null);
   };
 
   return (
@@ -136,27 +123,6 @@ export function LoginScreen({ navigation, route }: Props) {
             </TouchableOpacity>
 
             <AppButton title="Sign In" onPress={handleLogin} loading={loading} color={COLORS.info} />
-          </View>
-
-          <View style={styles.demoCard}>
-            <Text style={styles.demoTitle}>Quick Fill Demo Accounts (Password@123)</Text>
-            <View style={styles.demoGrid}>
-              {DEMO_ACCOUNTS.map((item) => {
-                const roleTheme = ROLE_THEMES[item.role];
-                return (
-                  <TouchableOpacity
-                    key={item.role}
-                    style={[styles.demoPill, { borderColor: `${roleTheme.accent}66`, backgroundColor: roleTheme.softBg }]}
-                    onPress={() => applyDemoUser(item.email)}
-                  >
-                    <Text style={[styles.demoPillRole, { color: roleTheme.accent }]}>{item.label}</Text>
-                    <Text style={styles.demoPillEmail} numberOfLines={1}>
-                      {item.email}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -248,39 +214,5 @@ const styles = StyleSheet.create({
     color: '#6EE7B7',
     fontSize: 13,
     flex: 1,
-  },
-  demoCard: {
-    marginTop: 20,
-    backgroundColor: COLORS.surface,
-    borderRadius: 16,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  demoTitle: {
-    color: COLORS.textMuted,
-    fontSize: 12,
-    fontWeight: '700',
-    marginBottom: 10,
-  },
-  demoGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  demoPill: {
-    width: '48.5%',
-    padding: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
-  demoPillRole: {
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  demoPillEmail: {
-    color: COLORS.textMuted,
-    fontSize: 11,
-    marginTop: 2,
   },
 });

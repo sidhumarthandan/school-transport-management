@@ -10,6 +10,14 @@ export interface AuthUser {
   campusName: string;
   roles: UserRole[];
   activeRole: UserRole;
+  mustChangePassword: boolean;
+}
+
+export interface VerificationInfo {
+  codeSentTo: string;
+  emailSent: boolean;
+  emailWarning?: string;
+  devVerificationCode?: string;
 }
 
 export type AuthStackParamList = {
