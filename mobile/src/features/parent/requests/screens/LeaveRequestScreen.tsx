@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import {
@@ -9,7 +9,7 @@ import {
   ParentScreenContainer,
 } from '../../components/ParentPrimitives';
 import { useParent } from '../../store/ParentContext';
-import { PARENT_COLORS, PARENT_RADIUS } from '../../theme/parentTheme';
+import { PARENT_RADIUS, ParentColors } from '../../theme/parentTheme';
 import { TripsAffected } from '../../types/parent.types';
 
 const TRIPS_OPTIONS: TripsAffected[] = ['Both', 'Morning Only', 'Afternoon Only'];
@@ -17,7 +17,8 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function LeaveRequestScreen() {
   const navigation = useNavigation();
-  const { t, selectedChild, submitLeaveRequest } = useParent();
+  const { t, colors, selectedChild, submitLeaveRequest } = useParent();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   const [tripsAffected, setTripsAffected] = useState<TripsAffected>('Both');
   const [startDate, setStartDate] = useState('2026-12-18');
@@ -99,42 +100,43 @@ export function LeaveRequestScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  formCard: {
-    backgroundColor: PARENT_COLORS.surface,
-    borderRadius: PARENT_RADIUS.lg,
-    borderWidth: 1,
-    borderColor: PARENT_COLORS.border,
-    padding: 16,
-  },
-  label: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: PARENT_COLORS.text,
-    marginBottom: 8,
-  },
-  pillRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 16,
-  },
-  pill: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: PARENT_RADIUS.pill,
-    backgroundColor: PARENT_COLORS.mutedSurface,
-    borderWidth: 1,
-    borderColor: PARENT_COLORS.border,
-  },
-  pillActive: {
-    backgroundColor: PARENT_COLORS.navy,
-    borderColor: PARENT_COLORS.navy,
-  },
-  pillText: { fontSize: 12, fontWeight: '700', color: PARENT_COLORS.textSecondary },
-  pillTextActive: { color: PARENT_COLORS.white },
-  multilineInput: {
-    minHeight: 84,
-    textAlignVertical: 'top',
-  },
-});
+const createStyles = (colors: ParentColors) =>
+  StyleSheet.create({
+    formCard: {
+      backgroundColor: colors.surface,
+      borderRadius: PARENT_RADIUS.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 16,
+    },
+    label: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.text,
+      marginBottom: 8,
+    },
+    pillRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+      marginBottom: 16,
+    },
+    pill: {
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: PARENT_RADIUS.pill,
+      backgroundColor: colors.mutedSurface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    pillActive: {
+      backgroundColor: colors.amber,
+      borderColor: colors.amber,
+    },
+    pillText: { fontSize: 12, fontWeight: '700', color: colors.textSecondary },
+    pillTextActive: { color: colors.amberOn },
+    multilineInput: {
+      minHeight: 84,
+      textAlignVertical: 'top',
+    },
+  });

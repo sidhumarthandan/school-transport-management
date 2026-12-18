@@ -1,9 +1,13 @@
+import http from 'http';
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import path from 'path';
+import { PARENT_TRACKING_ROUTES } from './constants/api.constants';
+import { initTrackingWebSocket } from './realtime/tracking.socket';
 import { authRouter } from './routes/auth';
 import { homeRouter } from './routes/home';
+import { parentTrackingRouter } from './routes/parentTracking';
 import { pool } from './db/pool';
 
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
@@ -25,7 +29,11 @@ app.get('/health', async (_req, res) => {
 
 app.use('/api/auth', authRouter);
 app.use('/api/home', homeRouter);
+app.use(PARENT_TRACKING_ROUTES.BASE, parentTrackingRouter);
 
-app.listen(port, '0.0.0.0', () => {
+const server = http.createServer(app);
+initTrackingWebSocket(server);
+
+server.listen(port, '0.0.0.0', () => {
   console.log(`School Transport API listening on http://localhost:${port}`);
 });

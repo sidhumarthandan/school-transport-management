@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -9,7 +9,7 @@ import {
   ParentStatusBadge,
 } from '../../components/ParentPrimitives';
 import { useParent } from '../../store/ParentContext';
-import { PARENT_COLORS, PARENT_RADIUS } from '../../theme/parentTheme';
+import { PARENT_RADIUS, ParentColors } from '../../theme/parentTheme';
 import { ParentStackParamList } from '../../types/parent.types';
 
 type Route = RouteProp<ParentStackParamList, 'NotificationDetails'>;
@@ -18,7 +18,8 @@ type Nav = NativeStackNavigationProp<ParentStackParamList>;
 export function NotificationDetailsScreen() {
   const navigation = useNavigation<Nav>();
   const route = useRoute<Route>();
-  const { t, alerts, markAlertRead } = useParent();
+  const { t, colors, alerts, markAlertRead } = useParent();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   const alert = alerts.find((a) => a.id === route.params.alertId) || alerts[0];
 
@@ -90,45 +91,46 @@ export function NotificationDetailsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: PARENT_COLORS.surface,
-    borderRadius: PARENT_RADIUS.xl,
-    borderWidth: 1,
-    borderColor: PARENT_COLORS.border,
-    padding: 18,
-    marginBottom: 16,
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: PARENT_COLORS.navy,
-    marginTop: 12,
-  },
-  message: {
-    fontSize: 14,
-    color: PARENT_COLORS.textSecondary,
-    lineHeight: 21,
-    marginTop: 8,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: PARENT_COLORS.border,
-    marginVertical: 16,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 12,
-    paddingVertical: 5,
-  },
-  metaLabel: { fontSize: 13, color: PARENT_COLORS.textMuted },
-  metaValue: {
-    flex: 1,
-    textAlign: 'right',
-    fontSize: 13,
-    fontWeight: '700',
-    color: PARENT_COLORS.text,
-  },
-  actions: { gap: 10 },
-});
+const createStyles = (colors: ParentColors) =>
+  StyleSheet.create({
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: PARENT_RADIUS.xl,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 18,
+      marginBottom: 16,
+    },
+    title: {
+      fontSize: 20,
+      fontWeight: '800',
+      color: colors.heading,
+      marginTop: 12,
+    },
+    message: {
+      fontSize: 14,
+      color: colors.textSecondary,
+      lineHeight: 21,
+      marginTop: 8,
+    },
+    divider: {
+      height: 1,
+      backgroundColor: colors.border,
+      marginVertical: 16,
+    },
+    metaRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      gap: 12,
+      paddingVertical: 5,
+    },
+    metaLabel: { fontSize: 13, color: colors.textMuted },
+    metaValue: {
+      flex: 1,
+      textAlign: 'right',
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.text,
+    },
+    actions: { gap: 10 },
+  });

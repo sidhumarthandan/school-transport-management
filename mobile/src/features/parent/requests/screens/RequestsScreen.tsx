@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -10,7 +10,7 @@ import {
   ParentStatusBadge,
 } from '../../components/ParentPrimitives';
 import { useParent } from '../../store/ParentContext';
-import { PARENT_COLORS, PARENT_RADIUS } from '../../theme/parentTheme';
+import { PARENT_RADIUS, ParentColors } from '../../theme/parentTheme';
 import { ParentStackParamList, RequestStatus } from '../../types/parent.types';
 
 type Nav = NativeStackNavigationProp<ParentStackParamList>;
@@ -30,7 +30,8 @@ function statusTone(status: RequestStatus) {
 
 export function RequestsScreen() {
   const navigation = useNavigation<Nav>();
-  const { t, selectedChild, requests, cancelRequest } = useParent();
+  const { t, colors, selectedChild, requests, cancelRequest } = useParent();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   const visibleRequests = selectedChild
     ? requests.filter((r) => r.childId === selectedChild.id)
@@ -114,35 +115,36 @@ export function RequestsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  actionsRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
-  list: { gap: 12 },
-  card: {
-    backgroundColor: PARENT_COLORS.surface,
-    borderRadius: PARENT_RADIUS.lg,
-    borderWidth: 1,
-    borderColor: PARENT_COLORS.border,
-    padding: 14,
-    gap: 6,
-  },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 4,
-  },
-  title: { fontSize: 15, fontWeight: '800', color: PARENT_COLORS.navy },
-  meta: { fontSize: 12, fontWeight: '600', color: PARENT_COLORS.textMuted },
-  detailLine: { fontSize: 13, fontWeight: '700', color: PARENT_COLORS.text },
-  reasonText: { fontSize: 13, color: PARENT_COLORS.textSecondary, lineHeight: 18 },
-  remarksBox: {
-    backgroundColor: PARENT_COLORS.mutedSurface,
-    borderRadius: PARENT_RADIUS.sm,
-    padding: 10,
-    marginTop: 4,
-  },
-  remarksLabel: { fontSize: 11, fontWeight: '800', color: PARENT_COLORS.navy },
-  remarksBody: { fontSize: 12, color: PARENT_COLORS.textSecondary, marginTop: 2 },
-  emptyBox: { paddingVertical: 32, alignItems: 'center' },
-  emptyText: { fontSize: 14, color: PARENT_COLORS.textMuted },
-});
+const createStyles = (colors: ParentColors) =>
+  StyleSheet.create({
+    actionsRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
+    list: { gap: 12 },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: PARENT_RADIUS.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 14,
+      gap: 6,
+    },
+    topRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 4,
+    },
+    title: { fontSize: 15, fontWeight: '800', color: colors.heading },
+    meta: { fontSize: 12, fontWeight: '600', color: colors.textMuted },
+    detailLine: { fontSize: 13, fontWeight: '700', color: colors.text },
+    reasonText: { fontSize: 13, color: colors.textSecondary, lineHeight: 18 },
+    remarksBox: {
+      backgroundColor: colors.mutedSurface,
+      borderRadius: PARENT_RADIUS.sm,
+      padding: 10,
+      marginTop: 4,
+    },
+    remarksLabel: { fontSize: 11, fontWeight: '800', color: colors.heading },
+    remarksBody: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
+    emptyBox: { paddingVertical: 32, alignItems: 'center' },
+    emptyText: { fontSize: 14, color: colors.textMuted },
+  });

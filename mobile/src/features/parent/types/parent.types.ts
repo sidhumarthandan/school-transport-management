@@ -1,4 +1,5 @@
 export type ParentLanguage = 'en' | 'ta';
+export type ParentThemeMode = 'light' | 'dark';
 
 export type ConnectivityMode = 'live' | 'stale' | 'offline';
 export type ConnectivityOverride = 'auto' | ConnectivityMode;
@@ -14,11 +15,20 @@ export interface RouteStopItem {
   order: number;
   name: string;
   landmark?: string;
+  latitude?: number | null;
+  longitude?: number | null;
   scheduledTime: string;
   actualTime?: string;
   isYourStop?: boolean;
   isSchool?: boolean;
   state: StopProgressState;
+}
+
+export interface BusLocationPoint {
+  latitude: number;
+  longitude: number;
+  speedKmph: number;
+  heading: number;
 }
 
 export interface TripEventItem {
@@ -53,6 +63,8 @@ export interface ParentChildItem {
   attendantPhoneMasked: string;
   gpsStatus: ConnectivityMode;
   lastGpsAtLabel: string;
+  busLocation?: BusLocationPoint | null;
+  tripId?: number | null;
   tripDirection: TripDirection;
   tripStatus: string;
   nextStopName: string;

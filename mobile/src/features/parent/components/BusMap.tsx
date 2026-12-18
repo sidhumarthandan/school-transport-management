@@ -1,9 +1,9 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useParent } from '../store/ParentContext';
-import { PARENT_COLORS, PARENT_RADIUS } from '../theme/parentTheme';
-import { ConnectivityMode, RouteStopItem } from '../types/parent.types';
+import { PARENT_RADIUS, ParentColors } from '../theme/parentTheme';
+import { BusLocationPoint, ConnectivityMode, RouteStopItem } from '../types/parent.types';
 import { ParentStatusBadge } from './ParentPrimitives';
 
 interface BusMapProps {
@@ -12,6 +12,8 @@ interface BusMapProps {
   progressPercent: number;
   mode: ConnectivityMode;
   lastUpdatedLabel: string;
+  busLocation?: BusLocationPoint | null;
+  isSocketConnected?: boolean;
 }
 
 export function BusMap({
@@ -20,8 +22,11 @@ export function BusMap({
   progressPercent,
   mode,
   lastUpdatedLabel,
+  busLocation,
+  isSocketConnected = false,
 }: BusMapProps) {
-  const { t } = useParent();
+  const { t, colors } = useParent();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const clamped = Math.max(8, Math.min(92, progressPercent));
 
   if (mode === 'offline') {
@@ -29,7 +34,7 @@ export function BusMap({
       <View style={styles.offlineCard}>
         <View style={styles.offlineTop}>
           <View style={styles.offlineIconCircle}>
-            <Ionicons name="map-outline" size={24} color={PARENT_COLORS.navy} />
+            <Ionicons name="map-outline" size={24} color={colors.heading} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.offlineTitle}>{t('mapOfflineTitle')}</Text>
@@ -45,8 +50,8 @@ export function BusMap({
                 <View
                   style={[
                     styles.cachedDot,
-                    stop.isYourStop && { backgroundColor: PARENT_COLORS.amber, borderColor: PARENT_COLORS.navy },
-                    stop.isSchool && { backgroundColor: PARENT_COLORS.navy },
+                    stop.isYourStop && { backgroundColor: colors.amber, borderColor: colors.heading },
+                    stop.isSchool && { backgroundColor: colors.primaryBtnBg },
                   ]}
                 />
                 <Text style={styles.cachedStopName} numberOfLines={2}>
@@ -82,10 +87,22 @@ export function BusMap({
           tone={isStale ? 'warning' : 'success'}
         />
         <View style={styles.busChip}>
-          <Ionicons name="bus" size={14} color={PARENT_COLORS.amber} />
-          <Text style={styles.busChipText}>{busNumber}</Text>
+          <Ionicons name="bus" size={14} color={colors.amber} />
+          <Text style={styles.busChipText}>
+            {busNumber}
+            {busLocation ? ` • ${Math.round(busLocation.speedKmph)} km/h` : ''}
+          </Text>
         </View>
       </View>
+
+      {busLocation ? (
+        <View style={styles.telemetryStrip}>
+          <Text style={styles.telemetryText}>
+            {isSocketConnected ? 'WS Live' : 'REST Sync'} •{' '}
+            {busLocation.latitude.toFixed(4)}, {busLocation.longitude.toFixed(4)}
+          </Text>
+        </View>
+      ) : null}
 
       {/* Route Track & Stops */}
       <View style={styles.routeStage}>
@@ -95,7 +112,7 @@ export function BusMap({
             styles.trackActive,
             {
               width: `${clamped}%`,
-              backgroundColor: isStale ? PARENT_COLORS.amber : PARENT_COLORS.success,
+              backgroundColor: isStale ? colors.amber : colors.success,
             },
           ]}
         />
@@ -111,12 +128,12 @@ export function BusMap({
             style={[
               styles.busMarker,
               {
-                backgroundColor: isStale ? PARENT_COLORS.amber : PARENT_COLORS.navy,
-                borderColor: isStale ? PARENT_COLORS.amberDark : PARENT_COLORS.success,
+                backgroundColor: isStale ? colors.amber : colors.heroBg,
+                borderColor: isStale ? colors.amberDark : colors.success,
               },
             ]}
           >
-            <Ionicons name="bus" size={16} color={PARENT_COLORS.white} />
+            <Ionicons name="bus" size={16} color={colors.white} />
           </View>
           <Text style={styles.markerTag}>
             {isStale ? t('lastKnownLabel') : busNumber}
@@ -136,9 +153,9 @@ export function BusMap({
                 ]}
               >
                 {stop.isYourStop ? (
-                  <Ionicons name="star" size={10} color={PARENT_COLORS.navy} />
+                  <Ionicons name="star" size={10} color={colors.amberOn} />
                 ) : stop.isSchool ? (
-                  <Ionicons name="school" size={10} color={PARENT_COLORS.white} />
+                  <Ionicons name="school" size={10} color={colors.white} />
                 ) : null}
               </View>
               <Text style={styles.stopCaption} numberOfLines={2}>
@@ -152,215 +169,233 @@ export function BusMap({
   );
 }
 
-const styles = StyleSheet.create({
-  mapCard: {
-    backgroundColor: '#EBF2F7',
-    borderRadius: PARENT_RADIUS.lg,
-    borderWidth: 1.5,
-    borderColor: '#CBD5E1',
-    padding: 14,
-    minHeight: 200,
-    justifyContent: 'space-between',
-    overflow: 'hidden',
-    marginBottom: 14,
-  },
-  gridLayer: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
-  roadHorizontal: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    height: 10,
-    backgroundColor: 'rgba(255,255,255,0.55)',
-  },
-  roadVertical: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    width: 10,
-    backgroundColor: 'rgba(255,255,255,0.55)',
-  },
-  mapOverlayTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    flexWrap: 'wrap',
-  },
-  busChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: PARENT_COLORS.navy,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: PARENT_RADIUS.pill,
-  },
-  busChipText: {
-    color: PARENT_COLORS.white,
-    fontSize: 12,
-    fontWeight: '800',
-  },
+const createStyles = (colors: ParentColors) =>
+  StyleSheet.create({
+    mapCard: {
+      backgroundColor: colors.mapSurface,
+      borderRadius: PARENT_RADIUS.lg,
+      borderWidth: 1.5,
+      borderColor: colors.mapBorder,
+      padding: 14,
+      minHeight: 200,
+      justifyContent: 'space-between',
+      overflow: 'hidden',
+      marginBottom: 14,
+    },
+    gridLayer: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+    },
+    roadHorizontal: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      height: 10,
+      backgroundColor: colors.mapRoad,
+    },
+    roadVertical: {
+      position: 'absolute',
+      top: 0,
+      bottom: 0,
+      width: 10,
+      backgroundColor: colors.mapRoad,
+    },
+    mapOverlayTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+      flexWrap: 'wrap',
+    },
+    busChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      backgroundColor: colors.heroBg,
+      borderWidth: 1,
+      borderColor: colors.heroBorder,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: PARENT_RADIUS.pill,
+    },
+    busChipText: {
+      color: colors.heroText,
+      fontSize: 12,
+      fontWeight: '800',
+    },
+    telemetryStrip: {
+      alignSelf: 'flex-start',
+      marginTop: 8,
+      backgroundColor: colors.surface,
+      borderColor: colors.border,
+      borderWidth: 1,
+      borderRadius: PARENT_RADIUS.pill,
+      paddingHorizontal: 10,
+      paddingVertical: 3,
+    },
+    telemetryText: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: colors.textSecondary,
+    },
 
-  routeStage: {
-    marginTop: 34,
-    marginBottom: 6,
-    position: 'relative',
-  },
-  trackBg: {
-    position: 'absolute',
-    top: 9,
-    left: 14,
-    right: 14,
-    height: 5,
-    borderRadius: 99,
-    backgroundColor: '#CBD5E1',
-  },
-  trackActive: {
-    position: 'absolute',
-    top: 9,
-    left: 14,
-    height: 5,
-    borderRadius: 99,
-  },
-  busMarkerWrap: {
-    position: 'absolute',
-    top: -32,
-    marginLeft: -22,
-    alignItems: 'center',
-    zIndex: 10,
-  },
-  busMarker: {
-    width: 34,
-    height: 34,
-    borderRadius: 99,
-    borderWidth: 2.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  markerTag: {
-    marginTop: 2,
-    backgroundColor: PARENT_COLORS.navy,
-    color: PARENT_COLORS.white,
-    fontSize: 9,
-    fontWeight: '800',
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: 6,
-    overflow: 'hidden',
-  },
+    routeStage: {
+      marginTop: 34,
+      marginBottom: 6,
+      position: 'relative',
+    },
+    trackBg: {
+      position: 'absolute',
+      top: 9,
+      left: 14,
+      right: 14,
+      height: 5,
+      borderRadius: 99,
+      backgroundColor: colors.mapTrack,
+    },
+    trackActive: {
+      position: 'absolute',
+      top: 9,
+      left: 14,
+      height: 5,
+      borderRadius: 99,
+    },
+    busMarkerWrap: {
+      position: 'absolute',
+      top: -32,
+      marginLeft: -22,
+      alignItems: 'center',
+      zIndex: 10,
+    },
+    busMarker: {
+      width: 34,
+      height: 34,
+      borderRadius: 99,
+      borderWidth: 2.5,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    markerTag: {
+      marginTop: 2,
+      backgroundColor: colors.heroBg,
+      color: colors.heroText,
+      fontSize: 9,
+      fontWeight: '800',
+      paddingHorizontal: 6,
+      paddingVertical: 1,
+      borderRadius: 6,
+      overflow: 'hidden',
+    },
 
-  stopsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  stopCol: {
-    flex: 1,
-    alignItems: 'center',
-    paddingHorizontal: 2,
-  },
-  stopNode: {
-    width: 22,
-    height: 22,
-    borderRadius: 99,
-    backgroundColor: PARENT_COLORS.surface,
-    borderWidth: 2,
-    borderColor: '#94A3B8',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stopNodeDone: {
-    borderColor: PARENT_COLORS.success,
-    backgroundColor: PARENT_COLORS.successBg,
-  },
-  stopNodeYours: {
-    backgroundColor: PARENT_COLORS.amber,
-    borderColor: PARENT_COLORS.navy,
-  },
-  stopNodeSchool: {
-    backgroundColor: PARENT_COLORS.navy,
-    borderColor: PARENT_COLORS.navy,
-  },
-  stopCaption: {
-    marginTop: 6,
-    fontSize: 10,
-    fontWeight: '700',
-    color: PARENT_COLORS.navy,
-    textAlign: 'center',
-  },
+    stopsRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+    },
+    stopCol: {
+      flex: 1,
+      alignItems: 'center',
+      paddingHorizontal: 2,
+    },
+    stopNode: {
+      width: 22,
+      height: 22,
+      borderRadius: 99,
+      backgroundColor: colors.surface,
+      borderWidth: 2,
+      borderColor: colors.mapNodeBorder,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    stopNodeDone: {
+      borderColor: colors.success,
+      backgroundColor: colors.successBg,
+    },
+    stopNodeYours: {
+      backgroundColor: colors.amber,
+      borderColor: colors.amberOn,
+    },
+    stopNodeSchool: {
+      backgroundColor: colors.primaryBtnBg,
+      borderColor: colors.primaryBtnBg,
+    },
+    stopCaption: {
+      marginTop: 6,
+      fontSize: 10,
+      fontWeight: '700',
+      color: colors.heading,
+      textAlign: 'center',
+    },
 
-  offlineCard: {
-    backgroundColor: PARENT_COLORS.surface,
-    borderRadius: PARENT_RADIUS.lg,
-    borderWidth: 1.5,
-    borderColor: PARENT_COLORS.amber,
-    padding: 14,
-    marginBottom: 14,
-    gap: 14,
-  },
-  offlineTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  offlineIconCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: PARENT_COLORS.mutedSurface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  offlineTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: PARENT_COLORS.navy,
-  },
-  offlineSub: {
-    fontSize: 12,
-    color: PARENT_COLORS.textSecondary,
-    marginTop: 2,
-  },
-  cachedStrip: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    backgroundColor: PARENT_COLORS.mutedSurface,
-    borderRadius: PARENT_RADIUS.md,
-    padding: 10,
-    gap: 4,
-  },
-  cachedNode: { flex: 1, alignItems: 'center' },
-  cachedDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 99,
-    backgroundColor: PARENT_COLORS.surface,
-    borderWidth: 2,
-    borderColor: PARENT_COLORS.textMuted,
-    marginBottom: 4,
-  },
-  cachedStopName: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: PARENT_COLORS.navy,
-    textAlign: 'center',
-  },
-  cachedTime: {
-    fontSize: 10,
-    color: PARENT_COLORS.textMuted,
-    marginTop: 2,
-  },
-  arrow: {
-    color: PARENT_COLORS.textMuted,
-    fontSize: 12,
-    fontWeight: '800',
-    marginTop: 2,
-  },
-});
+    offlineCard: {
+      backgroundColor: colors.surface,
+      borderRadius: PARENT_RADIUS.lg,
+      borderWidth: 1.5,
+      borderColor: colors.amber,
+      padding: 14,
+      marginBottom: 14,
+      gap: 14,
+    },
+    offlineTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    offlineIconCircle: {
+      width: 44,
+      height: 44,
+      borderRadius: 12,
+      backgroundColor: colors.mutedSurface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    offlineTitle: {
+      fontSize: 14,
+      fontWeight: '800',
+      color: colors.heading,
+    },
+    offlineSub: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      marginTop: 2,
+    },
+    cachedStrip: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      backgroundColor: colors.mutedSurface,
+      borderRadius: PARENT_RADIUS.md,
+      padding: 10,
+      gap: 4,
+    },
+    cachedNode: { flex: 1, alignItems: 'center' },
+    cachedDot: {
+      width: 12,
+      height: 12,
+      borderRadius: 99,
+      backgroundColor: colors.surface,
+      borderWidth: 2,
+      borderColor: colors.textMuted,
+      marginBottom: 4,
+    },
+    cachedStopName: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: colors.heading,
+      textAlign: 'center',
+    },
+    cachedTime: {
+      fontSize: 10,
+      color: colors.textMuted,
+      marginTop: 2,
+    },
+    arrow: {
+      color: colors.textMuted,
+      fontSize: 12,
+      fontWeight: '800',
+      marginTop: 2,
+    },
+  });

@@ -1,15 +1,40 @@
-export const PARENT_COLORS = {
+export type ParentThemeMode = 'light' | 'dark';
+
+export const PARENT_LIGHT_COLORS = {
   navy: '#0F2942',
   navyLight: '#1B3B5A',
   navySoft: '#E6EEF6',
+  heading: '#0F2942',
+  brandAccent: '#0F2942',
+  brandSoftBg: '#E6EEF6',
+  brandSoftBorder: '#CBD5E1',
+  heroBg: '#0F2942',
+  heroBorder: '#0F2942',
+  heroTileBg: '#1B3B5A',
+  heroText: '#FFFFFF',
+  heroSubText: '#CBD5E1',
+  heroLabelText: '#94A3B8',
+  primaryBtnBg: '#0F2942',
+  primaryBtnText: '#FFFFFF',
+  outlineBtnBg: '#FFFFFF',
+  outlineBtnText: '#0F2942',
+  outlineBtnBorder: '#0F2942',
+  tabActive: '#0F2942',
   amber: '#F59E0B',
+  amberOn: '#0F2942',
   amberDark: '#B45309',
   amberBg: '#FEF3C7',
   amberBorder: '#FDE68A',
   canvas: '#F8FAFC',
   surface: '#FFFFFF',
+  surfaceElevated: '#FFFFFF',
   mutedSurface: '#F1F5F9',
   border: '#E2E8F0',
+  mapSurface: '#EBF2F7',
+  mapBorder: '#CBD5E1',
+  mapRoad: 'rgba(255,255,255,0.55)',
+  mapTrack: '#CBD5E1',
+  mapNodeBorder: '#94A3B8',
   text: '#0F172A',
   textSecondary: '#475569',
   textMuted: '#64748B',
@@ -27,6 +52,69 @@ export const PARENT_COLORS = {
   infoBg: '#E0F2FE',
   infoBorder: '#BAE6FD',
 } as const;
+
+export type ParentColors = {
+  [K in keyof typeof PARENT_LIGHT_COLORS]: string;
+};
+
+export const PARENT_DARK_COLORS: ParentColors = {
+  navy: '#0F2942',
+  navyLight: '#1B3B5A',
+  navySoft: '#192942',
+  heading: '#F8FAFC',
+  brandAccent: '#F59E0B',
+  brandSoftBg: '#172740',
+  brandSoftBorder: '#2A4063',
+  heroBg: '#13243E',
+  heroBorder: '#263D61',
+  heroTileBg: '#1C3254',
+  heroText: '#F8FAFC',
+  heroSubText: '#CBD5E1',
+  heroLabelText: '#94A3B8',
+  primaryBtnBg: '#2563EB',
+  primaryBtnText: '#FFFFFF',
+  outlineBtnBg: '#152033',
+  outlineBtnText: '#E2E8F0',
+  outlineBtnBorder: '#334B70',
+  tabActive: '#F59E0B',
+  amber: '#F59E0B',
+  amberOn: '#0F172A',
+  amberDark: '#FBBF24',
+  amberBg: 'rgba(245, 158, 11, 0.16)',
+  amberBorder: 'rgba(245, 158, 11, 0.38)',
+  canvas: '#0B1220',
+  surface: '#121B2E',
+  surfaceElevated: '#18243C',
+  mutedSurface: '#1A2640',
+  border: '#23314C',
+  mapSurface: '#0F1A2E',
+  mapBorder: '#263859',
+  mapRoad: 'rgba(148, 163, 184, 0.14)',
+  mapTrack: '#2A3B5C',
+  mapNodeBorder: '#64748B',
+  text: '#F1F5F9',
+  textSecondary: '#CBD5E1',
+  textMuted: '#94A3B8',
+  white: '#FFFFFF',
+  success: '#4ADE80',
+  successBg: 'rgba(34, 197, 94, 0.15)',
+  successBorder: 'rgba(74, 222, 128, 0.35)',
+  warning: '#FBBF24',
+  warningBg: 'rgba(245, 158, 11, 0.16)',
+  warningBorder: 'rgba(251, 191, 36, 0.35)',
+  error: '#F87171',
+  errorBg: 'rgba(239, 68, 68, 0.16)',
+  errorBorder: 'rgba(248, 113, 113, 0.35)',
+  info: '#38BDF8',
+  infoBg: 'rgba(56, 189, 248, 0.15)',
+  infoBorder: 'rgba(56, 189, 248, 0.35)',
+};
+
+export const PARENT_COLORS = PARENT_LIGHT_COLORS;
+
+export function getParentColors(mode: ParentThemeMode): ParentColors {
+  return mode === 'dark' ? PARENT_DARK_COLORS : PARENT_LIGHT_COLORS;
+}
 
 export const PARENT_RADIUS = {
   sm: 10,

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -15,7 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useParent } from '../store/ParentContext';
-import { PARENT_COLORS, PARENT_RADIUS } from '../theme/parentTheme';
+import { PARENT_RADIUS, ParentColors } from '../theme/parentTheme';
 import { ConnectivityMode, ConnectivityOverride } from '../types/parent.types';
 
 export function ParentScreenContainer({
@@ -29,6 +29,9 @@ export function ParentScreenContainer({
   onRefresh?: () => void;
   noScroll?: boolean;
 }) {
+  const { colors } = useParent();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <KeyboardAvoidingView
@@ -47,7 +50,7 @@ export function ParentScreenContainer({
                 <RefreshControl
                   refreshing={Boolean(refreshing)}
                   onRefresh={onRefresh}
-                  tintColor={PARENT_COLORS.navy}
+                  tintColor={colors.brandAccent}
                 />
               ) : undefined
             }
@@ -69,6 +72,9 @@ export function ParentHeaderBar({
   onBack?: () => void;
   showLanguageToggle?: boolean;
 }) {
+  const { colors } = useParent();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   return (
     <View style={styles.headerBar}>
       <View style={styles.headerLeft}>
@@ -79,7 +85,7 @@ export function ParentHeaderBar({
             accessibilityRole="button"
             accessibilityLabel="Go back"
           >
-            <Ionicons name="arrow-back" size={20} color={PARENT_COLORS.navy} />
+            <Ionicons name="arrow-back" size={20} color={colors.heading} />
           </TouchableOpacity>
         ) : null}
         <Text style={styles.headerTitle} numberOfLines={2}>
@@ -106,12 +112,15 @@ export function ParentButton({
   disabled?: boolean;
   icon?: keyof typeof Ionicons.glyphMap;
 }) {
+  const { colors } = useParent();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   const palette = {
-    primary: { bg: PARENT_COLORS.navy, text: PARENT_COLORS.white, border: PARENT_COLORS.navy },
-    accent: { bg: PARENT_COLORS.amber, text: PARENT_COLORS.navy, border: PARENT_COLORS.amber },
-    outline: { bg: PARENT_COLORS.surface, text: PARENT_COLORS.navy, border: PARENT_COLORS.navy },
-    ghost: { bg: 'transparent', text: PARENT_COLORS.navy, border: 'transparent' },
-    danger: { bg: PARENT_COLORS.errorBg, text: PARENT_COLORS.error, border: PARENT_COLORS.errorBorder },
+    primary: { bg: colors.primaryBtnBg, text: colors.primaryBtnText, border: colors.primaryBtnBg },
+    accent: { bg: colors.amber, text: colors.amberOn, border: colors.amber },
+    outline: { bg: colors.outlineBtnBg, text: colors.outlineBtnText, border: colors.outlineBtnBorder },
+    ghost: { bg: 'transparent', text: colors.heading, border: 'transparent' },
+    danger: { bg: colors.errorBg, text: colors.error, border: colors.errorBorder },
   }[variant];
 
   const isDisabled = disabled || loading;
@@ -160,13 +169,15 @@ export function ParentInput({
   style,
   ...props
 }: ParentInputProps) {
+  const { colors } = useParent();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [focused, setFocused] = useState(false);
 
   const borderColor = errorText
-    ? PARENT_COLORS.error
+    ? colors.error
     : focused
-      ? PARENT_COLORS.navy
-      : PARENT_COLORS.border;
+      ? colors.brandAccent
+      : colors.border;
 
   return (
     <View style={styles.inputGroup}>
@@ -178,7 +189,7 @@ export function ParentInput({
           </View>
         ) : null}
         <TextInput
-          placeholderTextColor={PARENT_COLORS.textMuted}
+          placeholderTextColor={colors.textMuted}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           style={[styles.input, style]}
@@ -204,13 +215,16 @@ export function ParentStatusBadge({
   tone?: 'success' | 'warning' | 'error' | 'info' | 'navy' | 'neutral';
   dot?: boolean;
 }) {
+  const { colors } = useParent();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   const palette = {
-    success: { bg: PARENT_COLORS.successBg, text: PARENT_COLORS.success, border: PARENT_COLORS.successBorder },
-    warning: { bg: PARENT_COLORS.warningBg, text: PARENT_COLORS.warning, border: PARENT_COLORS.warningBorder },
-    error: { bg: PARENT_COLORS.errorBg, text: PARENT_COLORS.error, border: PARENT_COLORS.errorBorder },
-    info: { bg: PARENT_COLORS.infoBg, text: PARENT_COLORS.info, border: PARENT_COLORS.infoBorder },
-    navy: { bg: PARENT_COLORS.navySoft, text: PARENT_COLORS.navy, border: '#CBD5E1' },
-    neutral: { bg: PARENT_COLORS.mutedSurface, text: PARENT_COLORS.textSecondary, border: PARENT_COLORS.border },
+    success: { bg: colors.successBg, text: colors.success, border: colors.successBorder },
+    warning: { bg: colors.warningBg, text: colors.warning, border: colors.warningBorder },
+    error: { bg: colors.errorBg, text: colors.error, border: colors.errorBorder },
+    info: { bg: colors.infoBg, text: colors.info, border: colors.infoBorder },
+    navy: { bg: colors.brandSoftBg, text: colors.heading, border: colors.brandSoftBorder },
+    neutral: { bg: colors.mutedSurface, text: colors.textSecondary, border: colors.border },
   }[tone];
 
   return (
@@ -222,7 +236,9 @@ export function ParentStatusBadge({
 }
 
 export function LanguageToggle() {
-  const { language, setLanguage } = useParent();
+  const { language, setLanguage, colors } = useParent();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
   return (
     <View style={styles.langToggle} accessibilityRole="radiogroup" accessibilityLabel="Language selector">
       <TouchableOpacity
@@ -241,8 +257,63 @@ export function LanguageToggle() {
   );
 }
 
+export function ThemeToggle({ compact = false }: { compact?: boolean }) {
+  const { themeMode, setThemeMode, colors, t } = useParent();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
+  if (compact) {
+    const isDark = themeMode === 'dark';
+    return (
+      <TouchableOpacity
+        onPress={() => setThemeMode(isDark ? 'light' : 'dark')}
+        style={styles.compactThemeBtn}
+        accessibilityRole="button"
+        accessibilityLabel="Toggle dark mode"
+      >
+        <Ionicons
+          name={isDark ? 'sunny' : 'moon'}
+          size={15}
+          color={isDark ? colors.amber : colors.heading}
+        />
+      </TouchableOpacity>
+    );
+  }
+
+  return (
+    <View style={styles.langToggle} accessibilityRole="radiogroup" accessibilityLabel="Theme selector">
+      <TouchableOpacity
+        onPress={() => setThemeMode('light')}
+        style={[styles.langBtn, styles.themeBtnRow, themeMode === 'light' && styles.langBtnActive]}
+      >
+        <Ionicons
+          name="sunny-outline"
+          size={13}
+          color={themeMode === 'light' ? colors.amberOn : colors.textSecondary}
+        />
+        <Text style={[styles.langText, themeMode === 'light' && styles.langTextActive]}>
+          {t('lightMode')}
+        </Text>
+      </TouchableOpacity>
+      <TouchableOpacity
+        onPress={() => setThemeMode('dark')}
+        style={[styles.langBtn, styles.themeBtnRow, themeMode === 'dark' && styles.langBtnActive]}
+      >
+        <Ionicons
+          name="moon-outline"
+          size={13}
+          color={themeMode === 'dark' ? colors.amberOn : colors.textSecondary}
+        />
+        <Text style={[styles.langText, themeMode === 'dark' && styles.langTextActive]}>
+          {t('darkMode')}
+        </Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
 export function ChildSelectorBar() {
-  const { childrenList, selectedChild, setSelectedChildId } = useParent();
+  const { childrenList, selectedChild, setSelectedChildId, colors } = useParent();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   if (childrenList.length === 0) return null;
 
@@ -257,10 +328,10 @@ export function ChildSelectorBar() {
         const active = selectedChild?.id === child.id;
         const statusDotColor =
           child.boardingStatus === 'boarded'
-            ? PARENT_COLORS.success
+            ? colors.success
             : child.boardingStatus === 'absent'
-              ? PARENT_COLORS.error
-              : PARENT_COLORS.amber;
+              ? colors.error
+              : colors.amber;
 
         return (
           <TouchableOpacity
@@ -294,7 +365,8 @@ export function FreshnessBanner({
   lastUpdatedLabel: string;
   showModePreview?: boolean;
 }) {
-  const { t, connectivityOverride, setConnectivityOverride } = useParent();
+  const { t, connectivityOverride, setConnectivityOverride, colors } = useParent();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   const options: { key: ConnectivityOverride; label: string }[] = [
     { key: 'auto', label: 'Auto' },
@@ -307,7 +379,7 @@ export function FreshnessBanner({
     <View style={styles.freshnessWrap}>
       {mode === 'stale' ? (
         <View style={styles.warningBanner}>
-          <Ionicons name="warning" size={20} color={PARENT_COLORS.warning} />
+          <Ionicons name="warning" size={20} color={colors.warning} />
           <View style={styles.flex}>
             <Text style={styles.warningBannerTitle}>{t('staleBannerTitle')}</Text>
             <Text style={styles.warningBannerBody}>
@@ -319,7 +391,7 @@ export function FreshnessBanner({
 
       {mode === 'offline' ? (
         <View style={styles.offlineBanner}>
-          <Ionicons name="cloud-offline" size={20} color={PARENT_COLORS.navy} />
+          <Ionicons name="cloud-offline" size={20} color={colors.amberDark} />
           <View style={styles.flex}>
             <Text style={styles.offlineBannerTitle}>{t('offlineBannerTitle')}</Text>
             <Text style={styles.offlineBannerBody}>{t('offlineBannerBody')}</Text>
@@ -352,243 +424,259 @@ export function FreshnessBanner({
   );
 }
 
-const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  safe: { flex: 1, backgroundColor: PARENT_COLORS.canvas },
-  canvas: { flex: 1, backgroundColor: PARENT_COLORS.canvas },
-  scrollContent: { padding: 16, paddingBottom: 32 },
+const createStyles = (colors: ParentColors) =>
+  StyleSheet.create({
+    flex: { flex: 1 },
+    safe: { flex: 1, backgroundColor: colors.canvas },
+    canvas: { flex: 1, backgroundColor: colors.canvas },
+    scrollContent: { padding: 16, paddingBottom: 32 },
 
-  headerBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-    marginBottom: 16,
-  },
-  headerLeft: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  backBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: PARENT_COLORS.surface,
-    borderWidth: 1,
-    borderColor: PARENT_COLORS.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerTitle: {
-    flex: 1,
-    fontSize: 20,
-    fontWeight: '800',
-    color: PARENT_COLORS.navy,
-  },
+    headerBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 10,
+      marginBottom: 16,
+    },
+    headerLeft: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
+    backBtn: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    headerTitle: {
+      flex: 1,
+      fontSize: 20,
+      fontWeight: '800',
+      color: colors.heading,
+    },
 
-  btn: {
-    minHeight: 52,
-    borderRadius: PARENT_RADIUS.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  btnInner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  btnText: {
-    fontSize: 15,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
+    btn: {
+      minHeight: 52,
+      borderRadius: PARENT_RADIUS.md,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+    },
+    btnInner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+    },
+    btnText: {
+      fontSize: 15,
+      fontWeight: '700',
+      textAlign: 'center',
+    },
 
-  inputGroup: { marginBottom: 14 },
-  inputLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: PARENT_COLORS.text,
-    marginBottom: 6,
-  },
-  inputBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 50,
-    borderRadius: PARENT_RADIUS.md,
-    borderWidth: 1.5,
-    backgroundColor: PARENT_COLORS.surface,
-    paddingHorizontal: 12,
-    gap: 8,
-  },
-  prefixBadge: {
-    backgroundColor: PARENT_COLORS.mutedSurface,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  prefixText: {
-    color: PARENT_COLORS.navy,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  input: {
-    flex: 1,
-    color: PARENT_COLORS.text,
-    fontSize: 15,
-    paddingVertical: 10,
-  },
-  helperText: {
-    marginTop: 5,
-    fontSize: 12,
-    color: PARENT_COLORS.textMuted,
-  },
-  errorText: {
-    marginTop: 5,
-    fontSize: 12,
-    fontWeight: '600',
-    color: PARENT_COLORS.error,
-  },
+    inputGroup: { marginBottom: 14 },
+    inputLabel: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.text,
+      marginBottom: 6,
+    },
+    inputBox: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      minHeight: 50,
+      borderRadius: PARENT_RADIUS.md,
+      borderWidth: 1.5,
+      backgroundColor: colors.surface,
+      paddingHorizontal: 12,
+      gap: 8,
+    },
+    prefixBadge: {
+      backgroundColor: colors.mutedSurface,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 8,
+    },
+    prefixText: {
+      color: colors.heading,
+      fontSize: 14,
+      fontWeight: '700',
+    },
+    input: {
+      flex: 1,
+      color: colors.text,
+      fontSize: 15,
+      paddingVertical: 10,
+    },
+    helperText: {
+      marginTop: 5,
+      fontSize: 12,
+      color: colors.textMuted,
+    },
+    errorText: {
+      marginTop: 5,
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.error,
+    },
 
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: PARENT_RADIUS.pill,
-    borderWidth: 1,
-  },
-  badgeDot: { width: 7, height: 7, borderRadius: 99 },
-  badgeText: { fontSize: 11, fontWeight: '700' },
+    badge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      alignSelf: 'flex-start',
+      gap: 5,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: PARENT_RADIUS.pill,
+      borderWidth: 1,
+    },
+    badgeDot: { width: 7, height: 7, borderRadius: 99 },
+    badgeText: { fontSize: 11, fontWeight: '700' },
 
-  langToggle: {
-    flexDirection: 'row',
-    backgroundColor: PARENT_COLORS.mutedSurface,
-    borderRadius: PARENT_RADIUS.pill,
-    padding: 3,
-    borderWidth: 1,
-    borderColor: PARENT_COLORS.border,
-  },
-  langBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: PARENT_RADIUS.pill,
-  },
-  langBtnActive: {
-    backgroundColor: PARENT_COLORS.navy,
-  },
-  langText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: PARENT_COLORS.textSecondary,
-  },
-  langTextActive: {
-    color: PARENT_COLORS.white,
-  },
+    langToggle: {
+      flexDirection: 'row',
+      backgroundColor: colors.mutedSurface,
+      borderRadius: PARENT_RADIUS.pill,
+      padding: 3,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    langBtn: {
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: PARENT_RADIUS.pill,
+    },
+    themeBtnRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    langBtnActive: {
+      backgroundColor: colors.amber,
+    },
+    langText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.textSecondary,
+    },
+    langTextActive: {
+      color: colors.amberOn,
+    },
+    compactThemeBtn: {
+      width: 32,
+      height: 32,
+      borderRadius: PARENT_RADIUS.pill,
+      backgroundColor: colors.mutedSurface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
 
-  childBar: { marginBottom: 14, flexGrow: 0 },
-  childBarContent: { gap: 10, paddingRight: 8 },
-  childCard: {
-    minWidth: 168,
-    maxWidth: 210,
-    backgroundColor: PARENT_COLORS.surface,
-    borderRadius: PARENT_RADIUS.md,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderWidth: 1.5,
-    borderColor: PARENT_COLORS.border,
-  },
-  childCardActive: {
-    backgroundColor: PARENT_COLORS.navy,
-    borderColor: PARENT_COLORS.navy,
-  },
-  childCardTop: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  childStatusDot: { width: 8, height: 8, borderRadius: 99 },
-  childCardName: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '800',
-    color: PARENT_COLORS.text,
-  },
-  childCardNameActive: { color: PARENT_COLORS.white },
-  childCardMeta: {
-    marginTop: 4,
-    fontSize: 12,
-    fontWeight: '600',
-    color: PARENT_COLORS.textMuted,
-  },
-  childCardMetaActive: { color: '#CBD5E1' },
+    childBar: { marginBottom: 14, flexGrow: 0 },
+    childBarContent: { gap: 10, paddingRight: 8 },
+    childCard: {
+      minWidth: 168,
+      maxWidth: 210,
+      backgroundColor: colors.surface,
+      borderRadius: PARENT_RADIUS.md,
+      paddingHorizontal: 14,
+      paddingVertical: 11,
+      borderWidth: 1.5,
+      borderColor: colors.border,
+    },
+    childCardActive: {
+      backgroundColor: colors.heroBg,
+      borderColor: colors.amber,
+    },
+    childCardTop: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+    childStatusDot: { width: 8, height: 8, borderRadius: 99 },
+    childCardName: {
+      flex: 1,
+      fontSize: 14,
+      fontWeight: '800',
+      color: colors.text,
+    },
+    childCardNameActive: { color: colors.heroText },
+    childCardMeta: {
+      marginTop: 4,
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.textMuted,
+    },
+    childCardMetaActive: { color: colors.heroSubText },
 
-  freshnessWrap: { gap: 8, marginBottom: 14 },
-  warningBanner: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    backgroundColor: PARENT_COLORS.warningBg,
-    borderColor: PARENT_COLORS.warningBorder,
-    borderWidth: 1,
-    borderRadius: PARENT_RADIUS.md,
-    padding: 12,
-  },
-  warningBannerTitle: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: PARENT_COLORS.amberDark,
-  },
-  warningBannerBody: {
-    fontSize: 12,
-    color: PARENT_COLORS.textSecondary,
-    marginTop: 2,
-    lineHeight: 17,
-  },
-  offlineBanner: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    backgroundColor: PARENT_COLORS.amberBg,
-    borderColor: PARENT_COLORS.amber,
-    borderWidth: 1,
-    borderRadius: PARENT_RADIUS.md,
-    padding: 12,
-  },
-  offlineBannerTitle: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: PARENT_COLORS.navy,
-  },
-  offlineBannerBody: {
-    fontSize: 12,
-    color: PARENT_COLORS.textSecondary,
-    marginTop: 2,
-    lineHeight: 17,
-  },
-  previewRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 6,
-    backgroundColor: PARENT_COLORS.surface,
-    borderRadius: PARENT_RADIUS.sm,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderWidth: 1,
-    borderColor: PARENT_COLORS.border,
-  },
-  previewLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: PARENT_COLORS.textMuted,
-  },
-  previewPills: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
-  previewPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: PARENT_RADIUS.pill,
-    backgroundColor: PARENT_COLORS.mutedSurface,
-  },
-  previewPillActive: { backgroundColor: PARENT_COLORS.navy },
-  previewPillText: { fontSize: 11, fontWeight: '700', color: PARENT_COLORS.textSecondary },
-  previewPillTextActive: { color: PARENT_COLORS.white },
-});
+    freshnessWrap: { gap: 8, marginBottom: 14 },
+    warningBanner: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 10,
+      backgroundColor: colors.warningBg,
+      borderColor: colors.warningBorder,
+      borderWidth: 1,
+      borderRadius: PARENT_RADIUS.md,
+      padding: 12,
+    },
+    warningBannerTitle: {
+      fontSize: 13,
+      fontWeight: '800',
+      color: colors.amberDark,
+    },
+    warningBannerBody: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      marginTop: 2,
+      lineHeight: 17,
+    },
+    offlineBanner: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 10,
+      backgroundColor: colors.amberBg,
+      borderColor: colors.amberBorder,
+      borderWidth: 1,
+      borderRadius: PARENT_RADIUS.md,
+      padding: 12,
+    },
+    offlineBannerTitle: {
+      fontSize: 13,
+      fontWeight: '800',
+      color: colors.heading,
+    },
+    offlineBannerBody: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      marginTop: 2,
+      lineHeight: 17,
+    },
+    previewRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      flexWrap: 'wrap',
+      gap: 6,
+      backgroundColor: colors.surface,
+      borderRadius: PARENT_RADIUS.sm,
+      paddingHorizontal: 10,
+      paddingVertical: 7,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    previewLabel: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.textMuted,
+    },
+    previewPills: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
+    previewPill: {
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: PARENT_RADIUS.pill,
+      backgroundColor: colors.mutedSurface,
+    },
+    previewPillActive: { backgroundColor: colors.primaryBtnBg },
+    previewPillText: { fontSize: 11, fontWeight: '700', color: colors.textSecondary },
+    previewPillTextActive: { color: colors.primaryBtnText },
+  });

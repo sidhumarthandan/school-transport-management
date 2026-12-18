@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,11 +8,29 @@ import {
   ParentStatusBadge,
 } from '../../components/ParentPrimitives';
 import { useParent } from '../../store/ParentContext';
-import { PARENT_COLORS, PARENT_RADIUS } from '../../theme/parentTheme';
+import { PARENT_RADIUS, ParentColors } from '../../theme/parentTheme';
 
 export function TripDetailsScreen() {
   const navigation = useNavigation();
-  const { t, selectedChild } = useParent();
+  const { t, colors, selectedChild, refreshChildTrip } = useParent();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const [tripRefreshing, setTripRefreshing] = useState(false);
+
+  useEffect(() => {
+    if (selectedChild?.id) {
+      void refreshChildTrip(selectedChild.id, selectedChild.tripId ?? undefined);
+    }
+  }, [selectedChild?.id, selectedChild?.tripId, refreshChildTrip]);
+
+  const handleRefresh = useCallback(async () => {
+    if (!selectedChild?.id) return;
+    setTripRefreshing(true);
+    try {
+      await refreshChildTrip(selectedChild.id, selectedChild.tripId ?? undefined);
+    } finally {
+      setTripRefreshing(false);
+    }
+  }, [selectedChild?.id, selectedChild?.tripId, refreshChildTrip]);
 
   if (!selectedChild) {
     return (
@@ -23,10 +41,10 @@ export function TripDetailsScreen() {
   }
 
   return (
-    <ParentScreenContainer>
+    <ParentScreenContainer refreshing={tripRefreshing} onRefresh={handleRefresh}>
       <ParentHeaderBar title={t('tripDetailsTitle')} onBack={() => navigation.goBack()} />
 
-      {/* Navy Trip Header Card */}
+      {/* Hero Trip Header Card */}
       <View style={styles.headerCard}>
         <View style={styles.badgeRow}>
           <ParentStatusBadge label={selectedChild.tripDirection} tone="warning" />
@@ -81,10 +99,10 @@ export function TripDetailsScreen() {
               size={18}
               color={
                 stop.state === 'completed'
-                  ? PARENT_COLORS.success
+                  ? colors.success
                   : stop.state === 'current'
-                    ? PARENT_COLORS.amber
-                    : PARENT_COLORS.textMuted
+                    ? colors.amber
+                    : colors.textMuted
               }
             />
             <View style={{ flex: 1 }}>
@@ -117,68 +135,71 @@ export function TripDetailsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  headerCard: {
-    backgroundColor: PARENT_COLORS.navy,
-    borderRadius: PARENT_RADIUS.xl,
-    padding: 16,
-    marginBottom: 14,
-  },
-  badgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    marginBottom: 10,
-  },
-  routeName: {
-    color: PARENT_COLORS.white,
-    fontSize: 18,
-    fontWeight: '800',
-  },
-  routeCode: {
-    color: '#CBD5E1',
-    fontSize: 13,
-    marginTop: 4,
-  },
-  card: {
-    backgroundColor: PARENT_COLORS.surface,
-    borderRadius: PARENT_RADIUS.lg,
-    borderWidth: 1,
-    borderColor: PARENT_COLORS.border,
-    padding: 14,
-    marginBottom: 14,
-    gap: 10,
-  },
-  cardTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: PARENT_COLORS.navy,
-    marginBottom: 2,
-  },
-  kvRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 12,
-    paddingVertical: 4,
-  },
-  kvLabel: { fontSize: 13, color: PARENT_COLORS.textMuted },
-  kvValue: { fontSize: 13, fontWeight: '700', color: PARENT_COLORS.text, textAlign: 'right', flex: 1 },
-  stopLine: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    paddingVertical: 4,
-  },
-  stopName: { fontSize: 14, fontWeight: '700', color: PARENT_COLORS.text },
-  stopMeta: { fontSize: 12, color: PARENT_COLORS.textMuted, marginTop: 2 },
-  eventItem: {
-    backgroundColor: PARENT_COLORS.mutedSurface,
-    borderRadius: PARENT_RADIUS.md,
-    padding: 12,
-  },
-  eventTop: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
-  eventTitle: { fontSize: 13, fontWeight: '800', color: PARENT_COLORS.navy },
-  eventTime: { fontSize: 11, fontWeight: '700', color: PARENT_COLORS.textMuted },
-  eventDesc: { fontSize: 12, color: PARENT_COLORS.textSecondary, marginTop: 4, lineHeight: 17 },
-});
+const createStyles = (colors: ParentColors) =>
+  StyleSheet.create({
+    headerCard: {
+      backgroundColor: colors.heroBg,
+      borderWidth: 1,
+      borderColor: colors.heroBorder,
+      borderRadius: PARENT_RADIUS.xl,
+      padding: 16,
+      marginBottom: 14,
+    },
+    badgeRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+      marginBottom: 10,
+    },
+    routeName: {
+      color: colors.heroText,
+      fontSize: 18,
+      fontWeight: '800',
+    },
+    routeCode: {
+      color: colors.heroSubText,
+      fontSize: 13,
+      marginTop: 4,
+    },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: PARENT_RADIUS.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 14,
+      marginBottom: 14,
+      gap: 10,
+    },
+    cardTitle: {
+      fontSize: 15,
+      fontWeight: '800',
+      color: colors.heading,
+      marginBottom: 2,
+    },
+    kvRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      gap: 12,
+      paddingVertical: 4,
+    },
+    kvLabel: { fontSize: 13, color: colors.textMuted },
+    kvValue: { fontSize: 13, fontWeight: '700', color: colors.text, textAlign: 'right', flex: 1 },
+    stopLine: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 10,
+      paddingVertical: 4,
+    },
+    stopName: { fontSize: 14, fontWeight: '700', color: colors.text },
+    stopMeta: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
+    eventItem: {
+      backgroundColor: colors.mutedSurface,
+      borderRadius: PARENT_RADIUS.md,
+      padding: 12,
+    },
+    eventTop: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
+    eventTitle: { fontSize: 13, fontWeight: '800', color: colors.heading },
+    eventTime: { fontSize: 11, fontWeight: '700', color: colors.textMuted },
+    eventDesc: { fontSize: 12, color: colors.textSecondary, marginTop: 4, lineHeight: 17 },
+  });

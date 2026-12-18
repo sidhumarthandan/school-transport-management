@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -13,7 +13,7 @@ import {
   ParentStatusBadge,
 } from '../../components/ParentPrimitives';
 import { useParent } from '../../store/ParentContext';
-import { PARENT_COLORS, PARENT_RADIUS } from '../../theme/parentTheme';
+import { PARENT_RADIUS, ParentColors } from '../../theme/parentTheme';
 import { ParentStackParamList } from '../../types/parent.types';
 
 type Nav = NativeStackNavigationProp<ParentStackParamList>;
@@ -22,15 +22,38 @@ export function LiveTrackingScreen() {
   const navigation = useNavigation<Nav>();
   const {
     t,
+    colors,
     selectedChild,
     effectiveConnectivity,
-    refreshing,
+    isSocketConnected,
+    refreshChildTracking,
     refresh,
   } = useParent();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const [trackingRefreshing, setTrackingRefreshing] = useState(false);
+
+  useEffect(() => {
+    if (selectedChild?.id) {
+      void refreshChildTracking(selectedChild.id);
+    }
+  }, [selectedChild?.id, refreshChildTracking]);
+
+  const handleRefresh = useCallback(async () => {
+    setTrackingRefreshing(true);
+    try {
+      if (selectedChild?.id) {
+        await refreshChildTracking(selectedChild.id);
+      } else {
+        await refresh();
+      }
+    } finally {
+      setTrackingRefreshing(false);
+    }
+  }, [selectedChild?.id, refreshChildTracking, refresh]);
 
   if (!selectedChild) {
     return (
-      <ParentScreenContainer refreshing={refreshing} onRefresh={refresh}>
+      <ParentScreenContainer refreshing={trackingRefreshing} onRefresh={handleRefresh}>
         <ParentHeaderBar title={t('liveTrackingTitle')} />
       </ParentScreenContainer>
     );
@@ -40,7 +63,7 @@ export function LiveTrackingScreen() {
   const isStale = effectiveConnectivity === 'stale';
 
   return (
-    <ParentScreenContainer refreshing={refreshing} onRefresh={refresh}>
+    <ParentScreenContainer refreshing={trackingRefreshing} onRefresh={handleRefresh}>
       <ParentHeaderBar title={t('liveTrackingTitle')} />
       <ChildSelectorBar />
 
@@ -56,6 +79,8 @@ export function LiveTrackingScreen() {
         progressPercent={selectedChild.progressPercent}
         mode={effectiveConnectivity}
         lastUpdatedLabel={selectedChild.lastGpsAtLabel}
+        busLocation={selectedChild.busLocation}
+        isSocketConnected={isSocketConnected}
       />
 
       {/* Assigned Stop Summary Card */}
@@ -81,7 +106,7 @@ export function LiveTrackingScreen() {
           <Ionicons
             name={isOffline ? 'cloud-offline-outline' : 'radio-outline'}
             size={15}
-            color={isOffline || isStale ? PARENT_COLORS.amberDark : PARENT_COLORS.success}
+            color={isOffline || isStale ? colors.amberDark : colors.success}
           />
           <Text style={styles.gpsMetaText}>
             {t('lastGpsUpdate')}: {selectedChild.lastGpsAtLabel}
@@ -96,10 +121,10 @@ export function LiveTrackingScreen() {
           const isLast = index === selectedChild.stops.length - 1;
           const dotColor =
             stop.state === 'completed'
-              ? PARENT_COLORS.success
+              ? colors.success
               : stop.state === 'current'
-                ? PARENT_COLORS.amber
-                : PARENT_COLORS.textMuted;
+                ? colors.amber
+                : colors.textMuted;
 
           return (
             <View key={stop.id} style={styles.stopRow}>
@@ -137,106 +162,107 @@ export function LiveTrackingScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  summaryCard: {
-    backgroundColor: PARENT_COLORS.surface,
-    borderRadius: PARENT_RADIUS.lg,
-    borderWidth: 1,
-    borderColor: PARENT_COLORS.border,
-    padding: 14,
-    marginBottom: 14,
-  },
-  summaryTop: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  summaryLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: PARENT_COLORS.textMuted,
-    textTransform: 'uppercase',
-  },
-  summaryStop: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: PARENT_COLORS.navy,
-    marginTop: 3,
-  },
-  gpsMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 10,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: PARENT_COLORS.mutedSurface,
-  },
-  gpsMetaText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: PARENT_COLORS.textSecondary,
-  },
+const createStyles = (colors: ParentColors) =>
+  StyleSheet.create({
+    summaryCard: {
+      backgroundColor: colors.surface,
+      borderRadius: PARENT_RADIUS.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 14,
+      marginBottom: 14,
+    },
+    summaryTop: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      gap: 10,
+    },
+    summaryLabel: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.textMuted,
+      textTransform: 'uppercase',
+    },
+    summaryStop: {
+      fontSize: 16,
+      fontWeight: '800',
+      color: colors.heading,
+      marginTop: 3,
+    },
+    gpsMetaRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      marginTop: 10,
+      paddingTop: 10,
+      borderTopWidth: 1,
+      borderTopColor: colors.mutedSurface,
+    },
+    gpsMetaText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
 
-  timelineCard: {
-    backgroundColor: PARENT_COLORS.surface,
-    borderRadius: PARENT_RADIUS.lg,
-    borderWidth: 1,
-    borderColor: PARENT_COLORS.border,
-    padding: 14,
-    marginBottom: 16,
-  },
-  cardTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: PARENT_COLORS.navy,
-    marginBottom: 14,
-  },
-  stopRow: { flexDirection: 'row', gap: 12 },
-  railCol: { alignItems: 'center', width: 16 },
-  railDot: { width: 12, height: 12, borderRadius: 99, marginTop: 4 },
-  railLine: {
-    width: 2,
-    flex: 1,
-    minHeight: 34,
-    backgroundColor: PARENT_COLORS.border,
-    marginVertical: 3,
-  },
-  stopContent: { flex: 1, paddingBottom: 16 },
-  stopTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  stopName: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: PARENT_COLORS.text,
-  },
-  yourStopPill: {
-    backgroundColor: PARENT_COLORS.amberBg,
-    borderColor: PARENT_COLORS.amberBorder,
-    borderWidth: 1,
-    borderRadius: PARENT_RADIUS.pill,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  yourStopText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: PARENT_COLORS.amberDark,
-  },
-  stopLandmark: {
-    fontSize: 12,
-    color: PARENT_COLORS.textMuted,
-    marginTop: 2,
-  },
-  stopTime: {
-    fontSize: 12,
-    color: PARENT_COLORS.textSecondary,
-    fontWeight: '600',
-    marginTop: 3,
-  },
-});
+    timelineCard: {
+      backgroundColor: colors.surface,
+      borderRadius: PARENT_RADIUS.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 14,
+      marginBottom: 16,
+    },
+    cardTitle: {
+      fontSize: 15,
+      fontWeight: '800',
+      color: colors.heading,
+      marginBottom: 14,
+    },
+    stopRow: { flexDirection: 'row', gap: 12 },
+    railCol: { alignItems: 'center', width: 16 },
+    railDot: { width: 12, height: 12, borderRadius: 99, marginTop: 4 },
+    railLine: {
+      width: 2,
+      flex: 1,
+      minHeight: 34,
+      backgroundColor: colors.border,
+      marginVertical: 3,
+    },
+    stopContent: { flex: 1, paddingBottom: 16 },
+    stopTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    stopName: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.text,
+    },
+    yourStopPill: {
+      backgroundColor: colors.amberBg,
+      borderColor: colors.amberBorder,
+      borderWidth: 1,
+      borderRadius: PARENT_RADIUS.pill,
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+    },
+    yourStopText: {
+      fontSize: 11,
+      fontWeight: '800',
+      color: colors.amberDark,
+    },
+    stopLandmark: {
+      fontSize: 12,
+      color: colors.textMuted,
+      marginTop: 2,
+    },
+    stopTime: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      fontWeight: '600',
+      marginTop: 3,
+    },
+  });

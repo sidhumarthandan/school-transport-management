@@ -1,15 +1,28 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { useColorScheme } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { apiRequest } from '../../../core/api/apiClient';
+import { API_ENDPOINTS } from '../../../core/constants/apiEndpoints';
 import { useAuth } from '../../../store/authStore';
 import {
+  DEFAULT_NOTIFICATION_PREFS,
+  PARENT_DEFAULTS,
+} from '../constants/parentConstants';
+import {
+  BackendApiSuccessEnvelope,
   BackendParentPayload,
   buildEmergencyContacts,
   buildInitialAttendance,
   buildInitialRequests,
+  formatGpsTimestamp,
   mapBackendAlerts,
   mapBackendChildren,
+  mapBackendStops,
 } from '../data/parentDataMapper';
 import { PARENT_TRANSLATIONS, ParentTranslationKey } from '../localization/translations';
+import { parentTrackingApi } from '../services/parentTrackingApi';
+import { parentTrackingSocket } from '../services/parentTrackingSocket';
+import { getParentColors, ParentColors } from '../theme/parentTheme';
 import {
   AttendanceHistoryItem,
   ConnectivityMode,
@@ -19,9 +32,12 @@ import {
   ParentAlertItem,
   ParentChildItem,
   ParentLanguage,
+  ParentThemeMode,
   TransportRequestItem,
   TripsAffected,
 } from '../types/parent.types';
+
+const THEME_STORAGE_KEY = 'school_transport_parent_theme';
 
 interface LeaveInput {
   childId: number;
@@ -45,6 +61,10 @@ interface ParentContextValue {
   setLanguage: (lang: ParentLanguage) => void;
   t: (key: ParentTranslationKey) => string;
 
+  themeMode: ParentThemeMode;
+  setThemeMode: (mode: ParentThemeMode) => void;
+  colors: ParentColors;
+
   childrenList: ParentChildItem[];
   selectedChild: ParentChildItem | null;
   selectedChildId: number | null;
@@ -53,6 +73,10 @@ interface ParentContextValue {
   connectivityOverride: ConnectivityOverride;
   setConnectivityOverride: (mode: ConnectivityOverride) => void;
   effectiveConnectivity: ConnectivityMode;
+  isSocketConnected: boolean;
+
+  refreshChildTracking: (childId: number) => Promise<void>;
+  refreshChildTrip: (childId: number, tripId?: number) => Promise<void>;
 
   alerts: ParentAlertItem[];
   unreadAlertsCount: number;
@@ -79,11 +103,16 @@ const ParentContext = createContext<ParentContextValue | undefined>(undefined);
 
 export function ParentProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
-  const [language, setLanguage] = useState<ParentLanguage>('en');
+  const systemScheme = useColorScheme();
+  const [language, setLanguage] = useState<ParentLanguage>(PARENT_DEFAULTS.LANGUAGE);
+  const [themeMode, setThemeModeState] = useState<ParentThemeMode>(
+    systemScheme === 'dark' ? 'dark' : 'light'
+  );
   const [childrenList, setChildrenList] = useState<ParentChildItem[]>([]);
   const [selectedChildId, setSelectedChildId] = useState<number | null>(null);
   const [connectivityOverride, setConnectivityOverride] = useState<ConnectivityOverride>('auto');
   const [networkOffline, setNetworkOffline] = useState(false);
+  const [isSocketConnected, setIsSocketConnected] = useState(false);
 
   const [alerts, setAlerts] = useState<ParentAlertItem[]>([]);
   const [attendance, setAttendance] = useState<AttendanceHistoryItem[]>([]);
@@ -91,12 +120,9 @@ export function ParentProvider({ children }: { children: React.ReactNode }) {
   const [emergencyContacts, setEmergencyContacts] = useState<EmergencyContactItem[]>(() =>
     buildEmergencyContacts('')
   );
-  const [notificationPrefs, setNotificationPrefs] = useState<NotificationPreferences>({
-    approachingStop: true,
-    boardingDropoff: true,
-    delaysEmergencies: true,
-    offlineMorningReminder: true,
-  });
+  const [notificationPrefs, setNotificationPrefs] = useState<NotificationPreferences>(
+    DEFAULT_NOTIFICATION_PREFS
+  );
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -109,8 +135,11 @@ export function ParentProvider({ children }: { children: React.ReactNode }) {
         if (isRefresh) setRefreshing(true);
         else setLoading(true);
 
-        const payload = await apiRequest<BackendParentPayload>('/api/home/parent');
-        const schoolName = user?.schoolName || 'Greenfield Public School';
+        const response = await apiRequest<
+          BackendApiSuccessEnvelope<BackendParentPayload> | BackendParentPayload
+        >(API_ENDPOINTS.HOME.PARENT);
+        const payload = 'data' in response ? response.data : response;
+        const schoolName = user?.schoolName || '';
         const mappedChildren = mapBackendChildren(payload.children || [], schoolName);
 
         setNetworkOffline(false);
@@ -121,11 +150,10 @@ export function ParentProvider({ children }: { children: React.ReactNode }) {
         setAlerts(mapBackendAlerts(payload.alerts || [], mappedChildren));
         setAttendance((prev) => (prev.length > 0 ? prev : buildInitialAttendance(mappedChildren)));
         setRequests((prev) => (prev.length > 0 ? prev : buildInitialRequests(mappedChildren)));
-        setEmergencyContacts(buildEmergencyContacts(payload.emergencyPhone));
+        setEmergencyContacts(buildEmergencyContacts(payload.emergencyPhone, mappedChildren[0]));
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Unable to load parent data';
         setError(msg);
-        // Keep cached schedule/stops in Offline fallback mode if we already have children
         if (childrenList.length > 0) {
           setNetworkOffline(true);
         }
@@ -137,9 +165,167 @@ export function ParentProvider({ children }: { children: React.ReactNode }) {
     [user?.schoolName, childrenList.length]
   );
 
+  const refreshChildTracking = useCallback(async (childId: number) => {
+    try {
+      const tracking = await parentTrackingApi.getChildTracking(childId);
+      setNetworkOffline(false);
+      setChildrenList((prev) =>
+        prev.map((child) => {
+          if (child.id !== childId) return child;
+          return {
+            ...child,
+            tripId: tracking.tripId ?? child.tripId,
+            busCode: tracking.busCode || child.busCode,
+            registrationNumber: tracking.registrationNumber || child.registrationNumber,
+            gpsStatus: tracking.gpsStatus,
+            lastGpsAtLabel: formatGpsTimestamp(tracking.lastGpsAt, tracking.gpsStatus),
+            busLocation: tracking.busLocation,
+            etaMinutes: tracking.etaMinutes,
+            delayMinutes: tracking.delayMinutes,
+            progressPercent: tracking.progressPercent,
+            nextStopName: tracking.nextStopName || child.nextStopName,
+            stops: tracking.stops?.length ? mapBackendStops(child.id, tracking.stops) : child.stops,
+          };
+        })
+      );
+    } catch {
+      // Preserve cached route timeline when network drops
+    }
+  }, []);
+
+  const refreshChildTrip = useCallback(async (childId: number, tripId?: number) => {
+    try {
+      const trip = await parentTrackingApi.getChildTrip(childId, tripId);
+      setChildrenList((prev) =>
+        prev.map((child) => {
+          if (child.id !== childId) return child;
+          return {
+            ...child,
+            tripId: trip.tripId,
+            tripDirection: trip.tripDirection,
+            tripStatus: trip.tripStatus,
+            delayMinutes: trip.delayMinutes,
+            routeCode: trip.routeCode,
+            routeName: trip.routeName,
+            busCode: trip.busCode,
+            registrationNumber: trip.registrationNumber,
+            driverName: trip.driver.name || child.driverName,
+            driverPhoneMasked: trip.driver.phoneMasked || child.driverPhoneMasked,
+            attendantName: trip.attendant.name || child.attendantName,
+            attendantPhoneMasked: trip.attendant.phoneMasked || child.attendantPhoneMasked,
+            stops: trip.stops?.length ? mapBackendStops(child.id, trip.stops) : child.stops,
+            tripEvents: trip.tripEvents?.length ? trip.tripEvents : child.tripEvents,
+          };
+        })
+      );
+    } catch {
+      // Preserve cached trip view if request fails
+    }
+  }, []);
+
+  useEffect(() => {
+    AsyncStorage.getItem(THEME_STORAGE_KEY)
+      .then((saved) => {
+        if (saved === 'light' || saved === 'dark') {
+          setThemeModeState(saved);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const setThemeMode = useCallback((mode: ParentThemeMode) => {
+    setThemeModeState(mode);
+    AsyncStorage.setItem(THEME_STORAGE_KEY, mode).catch(() => {});
+  }, []);
+
+  const colors = useMemo(() => getParentColors(themeMode), [themeMode]);
+
   useEffect(() => {
     loadData(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    void parentTrackingSocket.connect({
+      onConnectionChange: setIsSocketConnected,
+      onLocationUpdate: (loc) => {
+        setChildrenList((prev) =>
+          prev.map((child) => {
+            if (loc.tripId !== null && child.tripId !== null && child.tripId !== loc.tripId) {
+              return child;
+            }
+            return {
+              ...child,
+              gpsStatus: loc.gpsStatus,
+              lastGpsAtLabel: formatGpsTimestamp(loc.timestamp, loc.gpsStatus),
+              busLocation: {
+                latitude: loc.latitude,
+                longitude: loc.longitude,
+                speedKmph: loc.speedKmph,
+                heading: loc.heading,
+              },
+              etaMinutes: loc.etaMinutes,
+              progressPercent: loc.progressPercent,
+            };
+          })
+        );
+      },
+      onStopArrived: (arrived) => {
+        setChildrenList((prev) =>
+          prev.map((child) => {
+            if (arrived.tripId !== null && child.tripId !== null && child.tripId !== arrived.tripId) {
+              return child;
+            }
+            const nextStops = child.stops.map((s) => {
+              if (s.name.toLowerCase() === arrived.stopName.toLowerCase()) {
+                return { ...s, state: 'completed' as const, actualTime: arrived.actualTime };
+              }
+              if (
+                arrived.nextStopName &&
+                s.name.toLowerCase() === arrived.nextStopName.toLowerCase()
+              ) {
+                return { ...s, state: 'current' as const };
+              }
+              return s;
+            });
+
+            return {
+              ...child,
+              nextStopName: arrived.nextStopName || child.nextStopName,
+              stops: nextStops,
+              tripEvents: [
+                ...child.tripEvents,
+                {
+                  id: `ws-${Date.now()}-${arrived.stopName}`,
+                  time: arrived.actualTime,
+                  title: `Arrived at ${arrived.stopName}`,
+                  description: `${child.busCode} cleared ${arrived.stopName}.`,
+                  tone: 'success',
+                },
+              ],
+            };
+          })
+        );
+      },
+      onTripStatusChanged: (statusEv) => {
+        setChildrenList((prev) =>
+          prev.map((child) => {
+            if (statusEv.tripId !== null && child.tripId !== null && child.tripId !== statusEv.tripId) {
+              return child;
+            }
+            return {
+              ...child,
+              tripStatus: statusEv.status,
+              delayMinutes: statusEv.delayMinutes,
+            };
+          })
+        );
+      },
+    });
+
+    return () => {
+      parentTrackingSocket.disconnect();
+    };
   }, []);
 
   const selectedChild = useMemo(() => {
@@ -147,10 +333,18 @@ export function ParentProvider({ children }: { children: React.ReactNode }) {
     return childrenList.find((c) => c.id === selectedChildId) || childrenList[0];
   }, [childrenList, selectedChildId]);
 
+  useEffect(() => {
+    if (connectivityOverride === 'offline') {
+      parentTrackingSocket.subscribeChild(null);
+      return;
+    }
+    parentTrackingSocket.subscribeChild(selectedChild?.id ?? null);
+  }, [selectedChild?.id, connectivityOverride]);
+
   const effectiveConnectivity: ConnectivityMode = useMemo(() => {
     if (connectivityOverride !== 'auto') return connectivityOverride;
     if (networkOffline) return 'offline';
-    return selectedChild?.gpsStatus || 'live';
+    return selectedChild?.gpsStatus || PARENT_DEFAULTS.GPS_STATUS;
   }, [connectivityOverride, networkOffline, selectedChild?.gpsStatus]);
 
   const t = useCallback(
@@ -228,6 +422,9 @@ export function ParentProvider({ children }: { children: React.ReactNode }) {
     language,
     setLanguage,
     t,
+    themeMode,
+    setThemeMode,
+    colors,
     childrenList,
     selectedChild,
     selectedChildId,
@@ -235,6 +432,9 @@ export function ParentProvider({ children }: { children: React.ReactNode }) {
     connectivityOverride,
     setConnectivityOverride,
     effectiveConnectivity,
+    isSocketConnected,
+    refreshChildTracking,
+    refreshChildTrip,
     alerts,
     unreadAlertsCount,
     markAlertRead,

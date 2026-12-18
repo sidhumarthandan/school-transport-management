@@ -1,0 +1,457 @@
+================================================================================
+SCHOOL TRANSPORT MANAGEMENT SYSTEM
+ROLES, SCREENS & FUNCTIONALITIES SPECIFICATION
+================================================================================
+
+Source: Thorough review of the School Transport Management System R&D & Proposal
+        Document (18 Pages).
+
+--------------------------------------------------------------------------------
+1. ROLES OVERVIEW (AT A GLANCE)
+--------------------------------------------------------------------------------
+
+The system has 4 primary user roles (interfaces), plus multi-branch / school-
+chain and third-party transport contractor administration support:
+
+  1) PARENT
+     - App / Platform : Parent Mobile App (Android & iOS, Flutter)
+     - Core Purpose   : Track child's bus live, view ETA, get boarding/drop/delay
+                        alerts, submit leave & pickup change requests, view/pay
+                        fees, and contact school transport.
+
+  2) DRIVER
+     - App / Platform : Driver Mobile App (Android & iOS, Flutter)
+     - Core Purpose   : View assigned daily route & student list, start/end
+                        trips, share live GPS, navigate route, mark attendance
+                        (with offline support), and send SOS/incident reports.
+
+  3) BUS ATTENDANT
+     - App / Platform : Bus Attendant Mobile App (Android & iOS, Flutter)
+     - Core Purpose   : Verify student boarding & deboarding, mark attendance
+                        (with offline storage), identify absent students, access
+                        parent contact details, and report SOS/incidents.
+
+  4) SCHOOL ADMIN (including Multi-Branch / School Chain & Contractor Admin)
+     - App / Platform : School Admin Web Dashboard (Web Portal, React.js)
+     - Core Purpose   : Centralized management of students, parents, drivers,
+                        attendants, vehicles, routes, stops, live fleet tracking,
+                        attendance, fees, maintenance, notifications, reports,
+                        multi-branch operations, and compliance/security.
+
+
+--------------------------------------------------------------------------------
+2. ROLE 1: PARENT (PARENT MOBILE APPLICATION - ANDROID & iOS)
+--------------------------------------------------------------------------------
+Design Focus: Simple, Tamil-first and English interface with strict child-only
+              location privacy.
+
+  SCREEN 1.1: Login, Authentication & Language Onboarding
+  ------------------------------------------------------------------------------
+  - Role-Based Secure Login
+    Authenticate via JWT / OTP with role-based access control.
+  - Parental Consent Management
+    Obtain and manage parental consent as required under the Digital Personal
+    Data Protection (DPDP) Act, 2023 and DPDP Rules, 2025 before exposing
+    student or location data.
+  - Language Selection [Priority: High | MVP: Should Have]
+    Choose between Tamil and English for the app interface and alerts
+    (expandable to other Indian languages in later phases).
+
+  SCREEN 1.2: Home - Live Bus Tracking & ETA Map
+  ------------------------------------------------------------------------------
+  - Live GPS Tracking [Priority: High | MVP: Must Have]
+    View the assigned school bus location in real time on a map (Google Maps /
+    Mapbox via WebSocket).
+  - Expected Arrival Time (ETA) [Priority: High | MVP: Must Have]
+    View live expected arrival time of the bus at the child's stop.
+    (Phase 2 enhancement: Predictive ETA using traffic and historical data.)
+  - Multiple Children Switcher [Priority: Medium]
+    Manage and switch between multiple siblings under one parent account to
+    view each child's bus, route, stop, and trip status.
+  - Privacy Restriction
+    Parents can see ONLY their own authorized child's/children's live bus
+    location (never exposed to unauthorized users).
+
+  SCREEN 1.3: Alerts & Notifications Center
+  ------------------------------------------------------------------------------
+  - Boarding Alert [Priority: High | MVP: Must Have]
+    Receive automatic push/SMS notification the moment the child boards the bus.
+  - Drop Alert [Priority: High | MVP: Must Have]
+    Receive automatic push/SMS notification when the child gets down at school
+    or at the drop stop.
+  - Bus Delay Alert [Priority: High | MVP: Must Have]
+    Receive instant notifications when the bus is delayed.
+  - School Transport Announcements [Priority: High | MVP: Must Have]
+    View general transport announcements and route notices sent by the School
+    Admin (delivered via Firebase Cloud Messaging and SMS Gateway).
+
+  SCREEN 1.4: Student Leave & Pickup Change Requests
+  ------------------------------------------------------------------------------
+  - Student Leave Request [Priority: High | MVP: Should Have]
+    Submit transport leave requests when a child will not travel on a given
+    day/trip (syncs so driver/attendant see the student as on leave/absent).
+  - Pickup Point Change Request [Priority: Medium]
+    Request temporary or permanent changes to the child's pickup/drop stop.
+    (Dynamic Pickup Management: requests require School Admin approval before
+    taking effect.)
+
+  SCREEN 1.5: Transport Fee & Online Payments
+  ------------------------------------------------------------------------------
+  - View & Pay Transport Fees
+    View transport fee details/status and make online payments through the
+    integrated Payment Gateway (linked with Admin Fee Management).
+
+  SCREEN 1.6: Emergency & Transport Contact Screen
+  ------------------------------------------------------------------------------
+  - Emergency Contact [Priority: High]
+    Quickly contact the school transport team / transport helpdesk in case of
+    emergencies, delays, or urgent inquiries.
+
+  SCREEN 1.7: Profile, Language & Privacy Settings
+  ------------------------------------------------------------------------------
+  - Child & Route Info
+    View child's class, assigned vehicle, route name, and designated pickup/drop
+    stop.
+  - Language Switcher
+    Switch interface language between Tamil and English anytime.
+  - Security & Consent Settings
+    Manage parental consent; protected by encrypted communication, session
+    expiry, and device revocation.
+
+
+--------------------------------------------------------------------------------
+3. ROLE 2: DRIVER (DRIVER MOBILE APPLICATION - ANDROID & iOS)
+--------------------------------------------------------------------------------
+Design Focus: Simple, distraction-free Tamil and English interface designed to
+              operate reliably even in low-network / rural areas.
+
+  SCREEN 2.1: Driver Login & Language Selection
+  ------------------------------------------------------------------------------
+  - Driver Login [Priority: High | MVP: Must Have]
+    Secure role-based authentication via JWT / OTP.
+  - Language Selection
+    Simple Tamil and English interface support.
+
+  SCREEN 2.2: Daily Assigned Route & Trip Start/End Screen
+  ------------------------------------------------------------------------------
+  - Assigned Route [Priority: High | MVP: Must Have]
+    Display the daily assigned route, vehicle info, and ordered list of pickup/
+    drop stops.
+  - Trip Start / End [Priority: High | MVP: Must Have]
+    Record trip status (Start Trip and End Trip with timestamps) to initiate and
+    close continuous trip-based tracking.
+
+  SCREEN 2.3: Active Trip - Live GPS Sharing & Navigation
+  ------------------------------------------------------------------------------
+  - GPS Sharing [Priority: High | MVP: Must Have]
+    Share live vehicle location continuously during active trips (supports both
+    mobile-based GPS and compatible external certified GPS / VLTD hardware).
+  - Route Navigation [Priority: Medium]
+    Turn-by-turn / map-based route navigation across stops (Google Maps /
+    Mapbox).
+  - Driver Behaviour Telemetry (Phase 2)
+    Supports overspeed and harsh braking monitoring where supported.
+
+  SCREEN 2.4: Student List & Attendance Screen (With Offline Mode)
+  ------------------------------------------------------------------------------
+  - Student List [Priority: High | MVP: Must Have]
+    View all students assigned to the vehicle/route.
+  - Boarding & Drop Attendance [Priority: High | MVP: Must Have]
+    Mark student boarding and deboarding status (supports manual marking, or
+    QR / NFC / RFID options; RFID hardware is in Future Scope).
+  - Offline Mode [Priority: High | MVP: Should Have]
+    Save attendance locally on the device without internet connectivity and
+    automatically synchronize once network returns (Target: 99%+ sync success).
+
+  SCREEN 2.5: Emergency SOS & Incident Reporting
+  ------------------------------------------------------------------------------
+  - Emergency SOS [Priority: High | MVP: Should Have]
+    One-tap emergency notification sent to authorized school contacts and Admin
+    Dashboard (Emergency Escalation target: under 30 seconds where network
+    permits).
+  - Incident Report [Priority: Medium]
+    Report vehicle breakdowns, accidents, or on-route emergencies to the School
+    Admin.
+
+
+--------------------------------------------------------------------------------
+4. ROLE 3: BUS ATTENDANT (BUS ATTENDANT APPLICATION - ANDROID & iOS)
+--------------------------------------------------------------------------------
+Design Focus: Dedicated onboard helper app focused on student safety, boarding/
+              deboarding verification, absent tracking, and parent coordination.
+
+  SCREEN 3.1: Attendant Login & Language Selection
+  ------------------------------------------------------------------------------
+  - Role-Based Login [MVP: Must Have]
+    Secure authentication via JWT / OTP.
+  - Language Support
+    Simple Tamil and English interface.
+
+  SCREEN 3.2: Assigned Student Roster
+  ------------------------------------------------------------------------------
+  - Assigned Student List
+    View the full list of students allocated to the bus/route along with stop
+    details and current trip boarding/deboarding status.
+
+  SCREEN 3.3: Boarding & Deboarding Verification (Attendance + Offline Mode)
+  ------------------------------------------------------------------------------
+  - Boarding Verification [MVP: Must Have]
+    Verify each student boarding the bus (triggers automated Boarding Alert to
+    the parent).
+  - Deboarding Verification [MVP: Must Have]
+    Verify each student safely deboarding at school or at their drop stop
+    (triggers automated Drop Alert to the parent).
+  - Student Attendance [MVP: Must Have]
+    Record complete trip boarding/deboarding attendance (supports manual, QR,
+    NFC, or future RFID methods).
+  - Offline Attendance Storage [MVP: Should Have]
+    Store attendance locally when offline in low-network areas and sync
+    automatically when internet connectivity is available.
+
+  SCREEN 3.4: Absent Student Identification & Parent Contact
+  ------------------------------------------------------------------------------
+  - Absent Student Identification
+    Identify students who are absent, on approved leave, or have not boarded
+    at their scheduled stop.
+  - Parent Contact Details
+    View authorized parent/guardian phone numbers to contact parents directly
+    for absent confirmation, pickup/drop coordination, or delays.
+
+  SCREEN 3.5: Emergency SOS & Incident Reporting
+  ------------------------------------------------------------------------------
+  - SOS Alerting [MVP: Should Have]
+    Send immediate Emergency SOS alerts to the School Admin and authorized
+    school contacts.
+  - Incident Reporting
+    Report breakdowns, accidents, or onboard student safety incidents to Admin.
+
+
+--------------------------------------------------------------------------------
+5. ROLE 4: SCHOOL ADMIN (SCHOOL ADMIN WEB DASHBOARD - REACT.JS)
+--------------------------------------------------------------------------------
+Multi-Tier Scope: Supports Single-School Admins, Multi-Branch / School Chain
+Super Admins (centralized multi-campus management), and Third-Party Transport
+Contractors (vehicle, driver, and route management).
+
+  SCREEN 4.1: Admin Login, Role & Security Controls
+  ------------------------------------------------------------------------------
+  - Role-Based Access Control (RBAC)
+    Manage user accounts and permissions across Admins, Branch Managers,
+    Drivers, Bus Attendants, and Parents.
+  - Session & Security Management
+    Enforce session expiry, device revocation, encrypted communication, and
+    system audit logs.
+
+  SCREEN 4.2: Main Transport Dashboard & Analytics
+  ------------------------------------------------------------------------------
+  - Overall Transport Statistics [Priority: High | MVP: Must Have]
+    Unified transport dashboard showing active buses, ongoing trips, daily
+    attendance counts, delays, and alerts.
+  - Capacity Monitoring (Innovation Feature)
+    Compare allocated student count vs. actual boarding count per bus to prevent
+    overcrowding.
+  - Analytics & Insights
+    Power BI / Custom Dashboard metrics; Phase 3 adds advanced transport
+    analytics and AI-assisted operational recommendations.
+
+  SCREEN 4.3: Live Fleet Tracking & Emergency Control Center
+  ------------------------------------------------------------------------------
+  - Live Tracking [Priority: High | MVP: Must Have]
+    Monitor all active buses on a single live map (works with both mobile GPS
+    and external certified GPS / VLTD hardware).
+  - Emergency SOS & Escalation Queue
+    Receive real-time SOS alerts from drivers and attendants (<30s target) and
+    trigger Emergency Escalation to authorized school contacts/systems.
+  - Incident Management
+    View and act on breakdown and accident reports submitted from buses.
+
+  SCREEN 4.4: Student Management
+  ------------------------------------------------------------------------------
+  - Student Directory & Registration [Priority: High | MVP: Must Have]
+    Add, edit, and manage student profiles (Student ID, name, class, assigned
+    Parent ID, and campus/branch).
+
+  SCREEN 4.5: Parent / Guardian Management
+  ------------------------------------------------------------------------------
+  - Parent Directory [Priority: High | MVP: Must Have]
+    Add and manage guardian details (Parent ID, phone number, and mapping to
+    one or multiple sibling students).
+  - Parental Consent Records
+    Track and store DPDP Act 2023 / DPDP Rules 2025 parental consent records.
+
+  SCREEN 4.6: Vehicle & Maintenance Management
+  ------------------------------------------------------------------------------
+  - Vehicle Management [Priority: High | MVP: Must Have]
+    Add and manage buses, vans, and mini-buses (Vehicle ID, registration number,
+    seating capacity, school-owned or contractor status, GPS/AIS-140 VLTD device
+    mapping).
+  - Maintenance Records [Priority: Medium]
+    Record and track vehicle servicing, repairs, and maintenance history.
+  - Vehicle Document Tracking & Reminders [MVP: Should Have]
+    Track statutory documents (insurance, fitness certificate, permit, etc.)
+    with automated expiry reminders.
+  - Maintenance Analytics & Predictive Maintenance (Phase 2 & 3)
+    Usage-based service reminders and predictive maintenance to minimize vehicle
+    downtime.
+
+  SCREEN 4.7: Driver & Bus Attendant Management
+  ------------------------------------------------------------------------------
+  - Driver Management [Priority: High | MVP: Must Have]
+    Add and manage driver profiles (Driver ID, contact info, licence details,
+    assigned vehicle/route).
+  - Bus Attendant Management
+    Register and manage bus attendants and assign them to buses/routes.
+  - Driver Behaviour Reports (Phase 2)
+    View driver safety reports covering overspeeding and harsh braking events.
+
+  SCREEN 4.8: Route & Stop Management
+  ------------------------------------------------------------------------------
+  - Route Management [Priority: High | MVP: Must Have]
+    Create and edit transport routes (Route ID, route name, assigned Vehicle ID,
+    driver/attendant).
+  - Stop Management [Priority: High | MVP: Must Have]
+    Create and manage pickup/drop stops (Stop ID, map coordinates, stop sequence
+    order).
+  - Route Optimization (Phase 2 / Phase 3 Future Scope)
+    Intelligent / AI-based route optimization using distance, traffic, and
+    vehicle capacity to reduce travel time.
+
+  SCREEN 4.9: Student Allocation & Dynamic Pickup / Leave Management
+  ------------------------------------------------------------------------------
+  - Student Allocation [Priority: High | MVP: Must Have]
+    Assign students to specific buses, routes, and pickup/drop stops.
+  - Dynamic Pickup Management
+    Review and approve or reject parent-requested pickup point changes.
+  - Leave Request Overview
+    Monitor student transport leave requests submitted by parents.
+
+  SCREEN 4.10: Attendance Reports & Operational Reports
+  ------------------------------------------------------------------------------
+  - Attendance Reports [Priority: High | MVP: Must Have]
+    View daily boarding and deboarding attendance per student, trip, bus, and
+    route.
+  - Operational Reports [Priority: High | MVP: Must Have]
+    Generate and export operational reports (trip start/end logs, GPS logs,
+    attendance summaries, punctuality/delay history).
+
+  SCREEN 4.11: Transport Fee Management
+  ------------------------------------------------------------------------------
+  - Fee Management [Priority: Medium]
+    Manage transport fee plans, student fee dues, payment status, and online
+    payment reconciliation via Payment Gateway integration.
+
+  SCREEN 4.12: Notifications & Announcements Center
+  ------------------------------------------------------------------------------
+  - Broadcast & Delay Notifications [Priority: High | MVP: Must Have]
+    Send school transport announcements and bus delay alerts to parents via
+    Firebase Cloud Messaging (FCM) and SMS Gateway.
+  - Delivery Status Tracking
+    Track notification recipients, messages, and delivery status (Target: 98%+
+    delivery success).
+
+  SCREEN 4.13: Multi-Branch, Integrations & Compliance Administration
+  ------------------------------------------------------------------------------
+  - Multi-School / Multi-Branch Management
+    Manage multiple schools and campuses (School ID, name, address) from a
+    centralized admin view for school chains.
+  - External Integrations
+    Configure School ERP integrations, GPS/VLTD hardware feeds, SMS & Payment
+    Gateways, and future RFID / CCTV integrations.
+  - Compliance & Audit Logs
+    Configure DPDP data retention and deletion policies and review audit logs.
+
+
+--------------------------------------------------------------------------------
+6. TECHNICAL ARCHITECTURE & CORE DATA ENTITIES (QUICK REFERENCE)
+--------------------------------------------------------------------------------
+
+  Technology Stack (Section 7.1):
+  - Mobile Apps (Parent, Driver, Attendant) : Flutter (Android & iOS)
+  - Web Dashboard (School Admin)            : React.js
+  - Backend API                             : Node.js / NestJS (REST APIs)
+  - Database                                : PostgreSQL
+  - Real-time Tracking                      : WebSocket
+  - Maps & Navigation                       : Google Maps / Mapbox
+  - Push & SMS Notifications                : Firebase Cloud Messaging & SMS GW
+  - Authentication                          : JWT / OTP (Role-based access)
+  - Cloud & Analytics                       : AWS / Azure; Power BI / Custom
+
+  Backend Services (Section 7.2):
+  1. User Management         5. GPS Tracking
+  2. Student Management      6. Attendance Management
+  3. Vehicle Management      7. Notification Management
+  4. Route Management        8. Reporting and Analytics
+
+  Core Database Entities (Section 7.3):
+  1. School       (School ID, name, address)
+  2. Student      (Student ID, class, parent ID)
+  3. Parent       (Parent ID, phone, student mapping)
+  4. Vehicle      (Vehicle ID, registration, capacity)
+  5. Driver       (Driver ID, contact, licence details)
+  6. Route        (Route ID, route name, vehicle ID)
+  7. Stop         (Stop ID, coordinates, sequence)
+  8. Trip         (Trip ID, route, start/end time)
+  9. Attendance   (Student ID, trip ID, boarding/drop status)
+  10. GPS Log     (Vehicle ID, latitude, longitude, timestamp)
+  11. Notification(Recipient, message, delivery status)
+
+
+--------------------------------------------------------------------------------
+7. MVP ROADMAP, COMPLIANCE & PILOT TARGETS
+--------------------------------------------------------------------------------
+
+  A. MVP Scope & Phased Rollout (Sections 8 & 9.2):
+  ------------------------------------------------------------------------------
+  MVP - Must Have:
+    - Login and role management
+    - Student and parent management
+    - Vehicle and driver management
+    - Route and stop management
+    - Live GPS tracking
+    - Boarding and deboarding attendance
+    - Parent notifications (boarding, drop, delay, announcements)
+    - Trip management (start/end)
+    - Basic operational and attendance reports
+
+  MVP - Should Have:
+    - Tamil language support (alongside English)
+    - Offline attendance with auto-synchronization
+    - Student leave requests
+    - Emergency SOS
+    - Vehicle document expiry reminders
+
+  Phase 2 - Advanced Features:
+    - Dynamic / Predictive ETA
+    - Route optimization
+    - Driver behaviour reports (overspeed, harsh braking)
+    - Vehicle maintenance analytics
+
+  Phase 3 & Future Scope:
+    - AI route optimization & AI-assisted operational recommendations
+    - Predictive maintenance & advanced transport analytics
+    - CCTV / dashcam integration
+    - RFID hardware integration
+
+  B. Compliance, Safety & Performance Targets (Sections 6.2, 9.3, 12):
+  ------------------------------------------------------------------------------
+  - Data Privacy (DPDP Act, 2023 & DPDP Rules, 2025):
+    Parental consent management, strict authorized access, no unauthorized
+    exposure of children's live location, retention & deletion policies,
+    audit logs.
+  - Transport Safety (AIS-140 / Central Motor Vehicles Rules):
+    Evaluate requirements per vehicle category, support certified GPS/VLTD
+    hardware, authorized emergency alert integration, statutory document
+    tracking (insurance, fitness, permit).
+  - System Performance & Reliability:
+    API response < 2 seconds; target 99.5% monthly uptime; automated backups;
+    app & server health monitoring.
+  - Pilot Testing Targets (2 schools, 10-15 buses, 300-500 students, 4 weeks):
+    * GPS data availability during trips   : 95%+
+    * Attendance synchronization success   : 99%+
+    * Notification delivery success        : 98%+
+    * Critical incident alert processing   : Under 30 seconds (network permitting)
+    * Driver app adoption                  : 90%+ active usage
+
+================================================================================
+END OF DOCUMENT
+================================================================================
