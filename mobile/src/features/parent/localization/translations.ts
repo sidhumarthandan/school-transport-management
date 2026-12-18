@@ -117,7 +117,6 @@ export const PARENT_TRANSLATIONS = {
     prefDelays: 'Delays, cancellations & emergencies',
     prefOfflineMorning: 'Offline scheduled-time morning reminder',
     shortcutsTitle: 'Shortcuts & Support',
-    switchRole: 'Switch Role Workspace',
     signOut: 'Sign Out',
   },
   ta: {
@@ -226,7 +225,6 @@ export const PARENT_TRANSLATIONS = {
     prefDelays: 'தாமதம், ரத்து & அவசர எச்சரிக்கை',
     prefOfflineMorning: 'ஆஃப்லைன் காலை நேர நினைவூட்டல்',
     shortcutsTitle: 'குறுக்குவழிகள் & உதவி',
-    switchRole: 'பணிப்பகுதியை மாற்று',
     signOut: 'வெளியேறு',
   },
 } as const;

@@ -1,19 +1,16 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { apiRequest } from '../core/api/apiClient';
 import { tokenStorage } from '../core/auth/tokenStorage';
-import { AuthUser, UserRole, VerificationInfo } from '../types/navigation.types';
+import { AuthUser, VerificationInfo } from '../types/navigation.types';
 
 interface AuthContextValue {
   user: AuthUser | null;
   isLoading: boolean;
-  needsRoleSelection: boolean;
   verificationInfo: VerificationInfo | null;
   login: (identifier: string, password: string) => Promise<void>;
   resendFirstChangeCode: () => Promise<VerificationInfo>;
   completeFirstPasswordChange: (code: string, newPassword: string) => Promise<void>;
   logout: () => Promise<void>;
-  selectRole: (role: UserRole) => Promise<void>;
-  requestRoleSwitch: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -21,7 +18,6 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [needsRoleSelection, setNeedsRoleSelection] = useState(false);
   const [verificationInfo, setVerificationInfo] = useState<VerificationInfo | null>(null);
 
   const restoreSession = useCallback(async () => {
@@ -33,7 +29,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       const res = await apiRequest<{ user: AuthUser }>('/api/auth/me');
       setUser(res.user);
-      setNeedsRoleSelection(false);
     } catch {
       await tokenStorage.clearToken();
       setUser(null);
@@ -56,9 +51,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       body: JSON.stringify({ identifier, password }),
     });
     await tokenStorage.setToken(res.token);
+    if (res.verification?.devVerificationCode) {
+      console.log(
+        `[FIRST-LOGIN VERIFICATION CODE] for ${res.verification.codeSentTo}: ${res.verification.devVerificationCode}`
+      );
+    }
     setUser(res.user);
     setVerificationInfo(res.verification || null);
-    setNeedsRoleSelection(!res.user.mustChangePassword && res.user.roles.length > 1);
   };
 
   const resendFirstChangeCode = async (): Promise<VerificationInfo> => {
@@ -75,6 +74,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       emailWarning: res.emailWarning,
       devVerificationCode: res.devVerificationCode,
     };
+    if (info.devVerificationCode) {
+      console.log(
+        `[FIRST-LOGIN VERIFICATION CODE] for ${info.codeSentTo}: ${info.devVerificationCode}`
+      );
+    }
     setVerificationInfo(info);
     return info;
   };
@@ -90,28 +94,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await tokenStorage.setToken(res.token);
     setUser(res.user);
     setVerificationInfo(null);
-    setNeedsRoleSelection(res.user.roles.length > 1);
   };
 
   const logout = async () => {
     await tokenStorage.clearToken();
     setUser(null);
     setVerificationInfo(null);
-    setNeedsRoleSelection(false);
-  };
-
-  const selectRole = async (role: UserRole) => {
-    const res = await apiRequest<{ token: string; activeRole: UserRole }>('/api/auth/switch-role', {
-      method: 'POST',
-      body: JSON.stringify({ role }),
-    });
-    await tokenStorage.setToken(res.token);
-    setUser((prev) => (prev ? { ...prev, activeRole: res.activeRole } : prev));
-    setNeedsRoleSelection(false);
-  };
-
-  const requestRoleSwitch = () => {
-    setNeedsRoleSelection(true);
   };
 
   return (
@@ -119,14 +107,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       value={{
         user,
         isLoading,
-        needsRoleSelection,
         verificationInfo,
         login,
         resendFirstChangeCode,
         completeFirstPasswordChange,
         logout,
-        selectRole,
-        requestRoleSwitch,
       }}
     >
       {children}

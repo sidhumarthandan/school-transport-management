@@ -28,7 +28,7 @@ export class RolesGuard implements CanActivate {
       throw new UnauthorizedException('Authentication required');
     }
 
-    const hasRole = requiredRoles.some((role) => request.user!.roles.includes(role));
+    const hasRole = requiredRoles.includes(request.user!.role);
     if (!hasRole) {
       throw new ForbiddenException(`Access denied: ${requiredRoles.join(' or ')} role required`);
     }

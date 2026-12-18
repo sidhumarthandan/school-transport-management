@@ -82,7 +82,7 @@ export function ResetPasswordScreen({ navigation, route }: Props) {
             <AppInput
               label="Email or Phone"
               icon="person-outline"
-              placeholder="e.g. attendant@schoolbus.edu"
+              placeholder="e.g. user@gmail.com"
               autoCapitalize="none"
               value={identifier}
               onChangeText={setIdentifier}

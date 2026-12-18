@@ -34,26 +34,19 @@ const firstPasswordChangeSchema = z.object({
   newPassword: z.string().min(6, 'New password must be at least 6 characters'),
 });
 
-const switchRoleSchema = z.object({
-  role: z.enum(['admin', 'driver', 'attendant', 'parent']),
-});
-
 interface UserRow extends RowDataPacket {
   id: number;
   school_id: number;
   full_name: string;
   email: string;
   phone: string;
+  role: UserRole;
   password_hash: string;
   must_change_password: number;
+  is_super_admin: number;
   is_active: number;
   school_name: string;
   campus_name: string;
-}
-
-interface RoleRow extends RowDataPacket {
-  role: UserRole;
-  is_primary: number;
 }
 
 @Injectable()
@@ -65,8 +58,8 @@ export class AuthService {
 
   private async findUserByIdentifier(identifier: string): Promise<UserRow | null> {
     const rows = await this.db.query<UserRow[]>(
-      `SELECT u.id, u.school_id, u.full_name, u.email, u.phone, u.password_hash,
-              u.must_change_password, u.is_active, s.name AS school_name, s.campus_name
+      `SELECT u.id, u.school_id, u.full_name, u.email, u.phone, u.role, u.password_hash,
+              u.must_change_password, u.is_super_admin, u.is_active, s.name AS school_name, s.campus_name
        FROM users u
        JOIN schools s ON s.id = u.school_id
        WHERE (LOWER(u.email) = LOWER(?) OR u.phone = ?)
@@ -78,8 +71,8 @@ export class AuthService {
 
   private async findUserById(userId: number): Promise<UserRow | null> {
     const rows = await this.db.query<UserRow[]>(
-      `SELECT u.id, u.school_id, u.full_name, u.email, u.phone, u.password_hash,
-              u.must_change_password, u.is_active, s.name AS school_name, s.campus_name
+      `SELECT u.id, u.school_id, u.full_name, u.email, u.phone, u.role, u.password_hash,
+              u.must_change_password, u.is_super_admin, u.is_active, s.name AS school_name, s.campus_name
        FROM users u
        JOIN schools s ON s.id = u.school_id
        WHERE u.id = ? LIMIT 1`,
@@ -88,15 +81,7 @@ export class AuthService {
     return rows[0] ?? null;
   }
 
-  private async getUserRoles(userId: number): Promise<UserRole[]> {
-    const rows = await this.db.query<RoleRow[]>(
-      'SELECT role, is_primary FROM user_roles WHERE user_id = ? ORDER BY is_primary DESC, id ASC',
-      [userId]
-    );
-    return rows.map((r) => r.role);
-  }
-
-  private serializeUser(user: UserRow, roles: UserRole[], activeRole: UserRole) {
+  private serializeUser(user: UserRow) {
     return {
       id: user.id,
       fullName: user.full_name,
@@ -105,9 +90,9 @@ export class AuthService {
       schoolId: user.school_id,
       schoolName: user.school_name,
       campusName: user.campus_name,
-      roles,
-      activeRole,
-      mustChangePassword: Boolean(user.must_change_password),
+      role: user.role,
+      mustChangePassword: !user.is_super_admin && Boolean(user.must_change_password),
+      isSuperAdmin: Boolean(user.is_super_admin),
     };
   }
 
@@ -125,6 +110,10 @@ export class AuthService {
     await this.db.execute(
       'INSERT INTO password_resets (user_id, reset_code, purpose, expires_at) VALUES (?, ?, ?, DATE_ADD(NOW(), INTERVAL 15 MINUTE))',
       [user.id, code, purpose]
+    );
+
+    console.log(
+      `\n[VERIFICATION CODE] Purpose: ${purpose} | User: ${user.email} (${user.phone}) | Code: ${code}\n`
     );
 
     const mailResult = await this.mailService.sendVerificationCodeEmail({
@@ -157,20 +146,15 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email/phone or password');
     }
 
-    const roles = await this.getUserRoles(user.id);
-    if (roles.length === 0) {
-      throw new ForbiddenException('No authorized role assigned to this account');
-    }
-
-    const activeRole = roles[0];
-    const mustChangePassword = Boolean(user.must_change_password);
+    const isSuperAdmin = Boolean(user.is_super_admin);
+    const mustChangePassword = !isSuperAdmin && Boolean(user.must_change_password);
     const token = signAuthToken({
       userId: user.id,
       schoolId: user.school_id,
       email: user.email,
-      roles,
-      activeRole,
+      role: user.role,
       mustChangePassword,
+      isSuperAdmin,
     });
 
     let verification:
@@ -189,7 +173,7 @@ export class AuthService {
 
     return {
       token,
-      user: this.serializeUser(user, roles, activeRole),
+      user: this.serializeUser(user),
       ...(verification ? { verification } : {}),
     };
   }
@@ -199,10 +183,15 @@ export class AuthService {
     if (!user || !user.is_active) {
       throw new UnauthorizedException('User account unavailable');
     }
+    if (user.is_super_admin) {
+      throw new ForbiddenException('Super Admin password cannot be changed.');
+    }
 
     const codeDispatch = await this.issueAndEmailCode(user, 'first_login');
     return {
-      message: `A 6-digit verification code has been sent to ${user.email}.`,
+      message: codeDispatch.emailSent
+        ? `A 6-digit verification code has been sent to ${user.email}.`
+        : `Verification code generated for ${user.email} (logged to console).`,
       codeSentTo: user.email,
       emailSent: codeDispatch.emailSent,
       ...(codeDispatch.emailWarning ? { emailWarning: codeDispatch.emailWarning } : {}),
@@ -216,6 +205,9 @@ export class AuthService {
 
     if (!user || !user.is_active) {
       throw new UnauthorizedException('User account unavailable');
+    }
+    if (user.is_super_admin) {
+      throw new ForbiddenException('Super Admin password cannot be changed.');
     }
 
     const codeRows = await this.db.query<RowDataPacket[]>(
@@ -242,29 +234,30 @@ export class AuthService {
     ]);
     await this.db.execute('UPDATE password_resets SET used_at = NOW() WHERE id = ?', [codeRows[0].id]);
 
-    const roles = await this.getUserRoles(user.id);
-    const activeRole = roles.includes(currentUser.activeRole) ? currentUser.activeRole : roles[0];
     user.must_change_password = 0;
 
     const token = signAuthToken({
       userId: user.id,
       schoolId: user.school_id,
       email: user.email,
-      roles,
-      activeRole,
+      role: user.role,
       mustChangePassword: false,
     });
 
     return {
       message: 'Password updated successfully.',
       token,
-      user: this.serializeUser(user, roles, activeRole),
+      user: this.serializeUser(user),
     };
   }
 
   async forgotPassword(body: unknown) {
     const data = parseZod(forgotSchema, body, 'Email or phone is required');
     const user = await this.findUserByIdentifier(data.identifier);
+
+    if (user && user.is_super_admin) {
+      throw new ForbiddenException('Super Admin password cannot be changed.');
+    }
 
     let devResetCode: string | undefined;
     let emailSent = false;
@@ -276,7 +269,9 @@ export class AuthService {
     }
 
     return {
-      message: 'If an account matches that email or phone, a 6-digit reset code has been sent to its email.',
+      message: emailSent
+        ? 'If an account matches that email or phone, a 6-digit reset code has been sent to its email.'
+        : 'If an account matches that email or phone, a 6-digit reset code has been logged to the server console.',
       emailSent,
       ...(devResetCode ? { devResetCode } : {}),
     };
@@ -288,6 +283,9 @@ export class AuthService {
 
     if (!user) {
       throw new BadRequestException('Invalid reset code or account');
+    }
+    if (user.is_super_admin) {
+      throw new ForbiddenException('Super Admin password cannot be changed.');
     }
 
     const resetRows = await this.db.query<RowDataPacket[]>(
@@ -318,28 +316,8 @@ export class AuthService {
       throw new UnauthorizedException('User account unavailable');
     }
 
-    const roles = await this.getUserRoles(user.id);
-    const activeRole = roles.includes(currentUser.activeRole) ? currentUser.activeRole : roles[0];
-
     return {
-      user: this.serializeUser(user, roles, activeRole),
+      user: this.serializeUser(user),
     };
-  }
-
-  async switchRole(currentUser: AuthTokenPayload, body: unknown) {
-    const data = parseZod(switchRoleSchema, body, 'Invalid role selected');
-    const roles = await this.getUserRoles(currentUser.userId);
-
-    if (!roles.includes(data.role)) {
-      throw new ForbiddenException('You are not authorized for this role');
-    }
-
-    const token = signAuthToken({
-      ...currentUser,
-      roles,
-      activeRole: data.role,
-    });
-
-    return { token, activeRole: data.role };
   }
 }

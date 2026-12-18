@@ -20,7 +20,7 @@ type Nav = NativeStackNavigationProp<ParentStackParamList>;
 
 export function ParentProfileScreen() {
   const navigation = useNavigation<Nav>();
-  const { user, logout, requestRoleSwitch } = useAuth();
+  const { user, logout } = useAuth();
   const {
     t,
     colors,
@@ -141,13 +141,6 @@ export function ParentProfileScreen() {
 
       {/* Session Actions */}
       <View style={styles.sessionActions}>
-        {user && user.roles.length > 1 ? (
-          <ParentButton
-            title={t('switchRole')}
-            variant="outline"
-            onPress={requestRoleSwitch}
-          />
-        ) : null}
         <ParentButton title={t('signOut')} variant="danger" icon="log-out-outline" onPress={logout} />
       </View>
     </ParentScreenContainer>
