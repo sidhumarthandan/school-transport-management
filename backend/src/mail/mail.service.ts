@@ -42,10 +42,10 @@ export class MailService {
     text: string;
   }): Promise<MailResult> {
     if (!this.isSmtpConfigured()) {
-      console.log(`[MAIL DEV FALLBACK] To: ${to} | Subject: ${subject}\n${text}`);
+      console.log(`[NOTIFICATION CONSOLE LOG] To: ${to} | Subject: ${subject}\n${text}`);
       return {
         sent: false,
-        reason: 'Gmail SMTP credentials not configured in backend/.env (SMTP_USER / SMTP_PASS).',
+        reason: 'Email/notification service not configured yet — logged to server console.',
       };
     }
 

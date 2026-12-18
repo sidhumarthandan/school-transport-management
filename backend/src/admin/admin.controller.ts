@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -31,6 +32,15 @@ export class AdminController {
     return this.adminService.createUser(user, body);
   }
 
+  @Patch('users/:id')
+  updateUser(
+    @CurrentUser() user: AuthTokenPayload,
+    @Param('id') id: string,
+    @Body() body: unknown
+  ) {
+    return this.adminService.updateUser(user, id, body);
+  }
+
   @Patch('users/:id/status')
   updateStatus(
     @CurrentUser() user: AuthTokenPayload,
@@ -44,5 +54,10 @@ export class AdminController {
   @HttpCode(HttpStatus.OK)
   resendTempPassword(@CurrentUser() user: AuthTokenPayload, @Param('id') id: string) {
     return this.adminService.resendTempPassword(user, id);
+  }
+
+  @Delete('users/:id')
+  deleteUser(@CurrentUser() user: AuthTokenPayload, @Param('id') id: string) {
+    return this.adminService.deleteUser(user, id);
   }
 }

@@ -22,7 +22,7 @@ export function App() {
       }
       try {
         const res = await apiFetch<{ user: AuthUser }>('/api/auth/me');
-        if (!res.user.roles.includes('admin')) {
+        if (res.user.role !== 'admin') {
           tokenStore.clear();
           setUser(null);
         } else {
@@ -108,7 +108,10 @@ export function App() {
         </div>
 
         <div style={{ borderTop: '1px solid var(--border)', paddingTop: 14 }}>
-          <div style={{ fontSize: 13, fontWeight: 700 }}>{user.fullName}</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <span style={{ fontSize: 13, fontWeight: 700 }}>{user.fullName}</span>
+            {user.isSuperAdmin ? <span className="badge badge-super">Super Admin</span> : null}
+          </div>
           <div className="muted" style={{ fontSize: 12, marginBottom: 10 }}>{user.email}</div>
           <button className="btn btn-outline" style={{ width: '100%' }} onClick={handleLogout}>
             <LogOut size={16} />
@@ -118,7 +121,7 @@ export function App() {
       </aside>
 
       <main className="main-content">
-        {tab === 'overview' ? <DashboardPage /> : <UserManagementPage />}
+        {tab === 'overview' ? <DashboardPage /> : <UserManagementPage currentUser={user} />}
       </main>
     </div>
   );

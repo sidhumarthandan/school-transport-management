@@ -160,7 +160,7 @@ export function TabPlaceholderScreen({
 }
 
 export function ProfileTabScreen({ role }: { role: UserRole }) {
-  const { user, logout, requestRoleSwitch } = useAuth();
+  const { user, logout } = useAuth();
   const theme = ROLE_THEMES[role];
 
   return (
@@ -188,10 +188,6 @@ export function ProfileTabScreen({ role }: { role: UserRole }) {
             <Text style={styles.valueText}>{user?.campusName}</Text>
           </View>
         </View>
-
-        {user && user.roles.length > 1 ? (
-          <AppButton title="Switch Role Workspace" onPress={requestRoleSwitch} color={theme.accent} variant="outline" />
-        ) : null}
 
         <View style={{ marginTop: 12 }}>
           <AppButton title="Sign Out" onPress={logout} color={COLORS.danger} />

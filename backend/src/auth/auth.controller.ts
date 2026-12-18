@@ -48,11 +48,4 @@ export class AuthController {
   getMe(@CurrentUser() user: AuthTokenPayload) {
     return this.authService.getMe(user);
   }
-
-  @Post('switch-role')
-  @HttpCode(HttpStatus.OK)
-  @UseGuards(JwtAuthGuard)
-  switchRole(@CurrentUser() user: AuthTokenPayload, @Body() body: unknown) {
-    return this.authService.switchRole(user, body);
-  }
 }

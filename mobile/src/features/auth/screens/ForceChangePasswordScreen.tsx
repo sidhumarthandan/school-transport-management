@@ -17,7 +17,7 @@ import { useAuth } from '../../../store/authStore';
 export function ForceChangePasswordScreen() {
   const { user, verificationInfo, resendFirstChangeCode, completeFirstPasswordChange, logout } =
     useAuth();
-  const [code, setCode] = useState(verificationInfo?.devVerificationCode || '');
+  const [code, setCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -27,14 +27,14 @@ export function ForceChangePasswordScreen() {
   const [infoMessage, setInfoMessage] = useState<string>(
     verificationInfo?.emailSent
       ? `A 6-digit verification code was sent to ${user?.email}.`
-      : verificationInfo?.devVerificationCode
-      ? `Gmail SMTP not configured yet — Dev Code: ${verificationInfo.devVerificationCode}`
-      : `Tap "Send Code to Email" to verify ${user?.email} and change your password.`
+      : verificationInfo
+      ? `A 6-digit verification code for ${user?.email} has been logged to the console.`
+      : `Tap "Send / Resend Verification Code" to generate a 6-digit code for ${user?.email}.`
   );
 
   if (!user) return null;
 
-  const theme = ROLE_THEMES[user.activeRole];
+  const theme = ROLE_THEMES[user.role];
 
   const handleResend = async () => {
     setError(null);
@@ -44,13 +44,8 @@ export function ForceChangePasswordScreen() {
       setInfoMessage(
         info.emailSent
           ? `A fresh 6-digit verification code was sent to ${info.codeSentTo}.`
-          : info.devVerificationCode
-          ? `Gmail SMTP not configured yet — Dev Code: ${info.devVerificationCode}`
-          : `Code generated for ${info.codeSentTo}.`
+          : `A 6-digit verification code for ${info.codeSentTo} has been logged to the console.`
       );
-      if (info.devVerificationCode) {
-        setCode(info.devVerificationCode);
-      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to send verification code');
     } finally {
@@ -104,7 +99,7 @@ export function ForceChangePasswordScreen() {
             <Text style={styles.subtitle}>
               First-time login requires verifying your email ({user.email}) before accessing your{' '}
               <Text style={{ color: theme.accent, fontWeight: '700', textTransform: 'capitalize' }}>
-                {user.activeRole}
+                {user.role}
               </Text>{' '}
               workspace.
             </Text>
