@@ -107,6 +107,9 @@ export const PARENT_TRANSLATIONS = {
     // Profile & Settings
     profileTitle: 'Profile & Settings',
     linkedChildren: 'Linked Children',
+    appearanceLabel: 'Appearance',
+    lightMode: 'Light',
+    darkMode: 'Dark',
     languageLabel: 'App Language',
     notificationPrefs: 'Notification Preferences',
     prefApproaching: 'Approaching-stop alerts',
@@ -213,6 +216,9 @@ export const PARENT_TRANSLATIONS = {
 
     profileTitle: 'சுயவிவரம் & அமைப்புகள்',
     linkedChildren: 'இணைக்கப்பட்ட குழந்தைகள்',
+    appearanceLabel: 'தோற்றம்',
+    lightMode: 'வெளிச்சம்',
+    darkMode: 'இருள்',
     languageLabel: 'மொழி',
     notificationPrefs: 'அறிவிப்பு விருப்பங்கள்',
     prefApproaching: 'நிறுத்தம் அருகில் வரும் அறிவிப்பு',

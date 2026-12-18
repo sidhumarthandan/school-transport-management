@@ -48,6 +48,10 @@ CREATE TABLE IF NOT EXISTS vehicles (
   capacity INT NOT NULL DEFAULT 40,
   status ENUM('on_road', 'idle', 'maintenance') NOT NULL DEFAULT 'on_road',
   gps_status ENUM('live', 'stale', 'offline') NOT NULL DEFAULT 'live',
+  latitude DECIMAL(10, 7) NULL,
+  longitude DECIMAL(10, 7) NULL,
+  speed_kmph DECIMAL(5, 2) NOT NULL DEFAULT 0,
+  heading DECIMAL(5, 2) NOT NULL DEFAULT 0,
   last_gps_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_vehicles_school FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE
 );
@@ -65,6 +69,9 @@ CREATE TABLE IF NOT EXISTS route_stops (
   route_id INT NOT NULL,
   stop_order INT NOT NULL,
   name VARCHAR(160) NOT NULL,
+  landmark VARCHAR(160) NULL,
+  latitude DECIMAL(10, 7) NULL,
+  longitude DECIMAL(10, 7) NULL,
   scheduled_time VARCHAR(20) NOT NULL,
   CONSTRAINT fk_route_stops_route FOREIGN KEY (route_id) REFERENCES routes(id) ON DELETE CASCADE
 );
@@ -143,4 +150,16 @@ CREATE TABLE IF NOT EXISTS alerts (
   severity ENUM('info', 'warning', 'critical') NOT NULL DEFAULT 'info',
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_alerts_school FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS trip_events (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  trip_id INT NOT NULL,
+  event_time VARCHAR(20) NOT NULL,
+  title VARCHAR(160) NOT NULL,
+  description VARCHAR(255) NOT NULL,
+  tone ENUM('info', 'success', 'warning') NOT NULL DEFAULT 'info',
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_trip_events_trip (trip_id),
+  CONSTRAINT fk_trip_events_trip FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE
 );

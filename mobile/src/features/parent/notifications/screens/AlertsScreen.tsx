@@ -9,7 +9,7 @@ import {
   ParentStatusBadge,
 } from '../../components/ParentPrimitives';
 import { useParent } from '../../store/ParentContext';
-import { PARENT_COLORS, PARENT_RADIUS } from '../../theme/parentTheme';
+import { PARENT_RADIUS, ParentColors } from '../../theme/parentTheme';
 import { AlertCategory, ParentStackParamList } from '../../types/parent.types';
 
 type Nav = NativeStackNavigationProp<ParentStackParamList>;
@@ -24,7 +24,8 @@ const CATEGORY_ICON: Record<AlertCategory, keyof typeof Ionicons.glyphMap> = {
 
 export function AlertsScreen() {
   const navigation = useNavigation<Nav>();
-  const { t, alerts, unreadAlertsCount, markAlertRead, refreshing, refresh } = useParent();
+  const { t, colors, alerts, unreadAlertsCount, markAlertRead, refreshing, refresh } = useParent();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
 
   const visibleAlerts = useMemo(
@@ -60,16 +61,16 @@ export function AlertsScreen() {
         {visibleAlerts.map((alert) => {
           const iconBg =
             alert.severity === 'critical'
-              ? PARENT_COLORS.errorBg
+              ? colors.errorBg
               : alert.severity === 'warning'
-                ? PARENT_COLORS.amberBg
-                : PARENT_COLORS.infoBg;
+                ? colors.amberBg
+                : colors.infoBg;
           const iconColor =
             alert.severity === 'critical'
-              ? PARENT_COLORS.error
+              ? colors.error
               : alert.severity === 'warning'
-                ? PARENT_COLORS.amberDark
-                : PARENT_COLORS.info;
+                ? colors.amberDark
+                : colors.info;
 
           return (
             <TouchableOpacity
@@ -105,7 +106,7 @@ export function AlertsScreen() {
 
         {visibleAlerts.length === 0 ? (
           <View style={styles.emptyBox}>
-            <Ionicons name="notifications-off-outline" size={28} color={PARENT_COLORS.textMuted} />
+            <Ionicons name="notifications-off-outline" size={28} color={colors.textMuted} />
             <Text style={styles.emptyText}>No unread alerts right now.</Text>
           </View>
         ) : null}
@@ -114,70 +115,71 @@ export function AlertsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  filterRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
-  filterPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: PARENT_RADIUS.pill,
-    backgroundColor: PARENT_COLORS.surface,
-    borderWidth: 1,
-    borderColor: PARENT_COLORS.border,
-  },
-  filterPillActive: {
-    backgroundColor: PARENT_COLORS.navy,
-    borderColor: PARENT_COLORS.navy,
-  },
-  filterText: { fontSize: 13, fontWeight: '700', color: PARENT_COLORS.textSecondary },
-  filterTextActive: { color: PARENT_COLORS.white },
-  list: { gap: 10 },
-  alertCard: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-    backgroundColor: PARENT_COLORS.surface,
-    borderRadius: PARENT_RADIUS.lg,
-    borderWidth: 1,
-    borderColor: PARENT_COLORS.border,
-    padding: 14,
-  },
-  alertCardUnread: {
-    borderColor: PARENT_COLORS.navy,
-    backgroundColor: '#FFFFFF',
-  },
-  iconBox: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cardTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    marginBottom: 6,
-  },
-  timeRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  unreadDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 99,
-    backgroundColor: PARENT_COLORS.amber,
-  },
-  timeText: { fontSize: 11, color: PARENT_COLORS.textMuted, fontWeight: '600' },
-  titleText: { fontSize: 15, fontWeight: '800', color: PARENT_COLORS.navy },
-  messageText: {
-    fontSize: 13,
-    color: PARENT_COLORS.textSecondary,
-    marginTop: 3,
-    lineHeight: 18,
-  },
-  emptyBox: {
-    alignItems: 'center',
-    paddingVertical: 40,
-    gap: 8,
-  },
-  emptyText: { fontSize: 14, color: PARENT_COLORS.textMuted, fontWeight: '600' },
-});
+const createStyles = (colors: ParentColors) =>
+  StyleSheet.create({
+    filterRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
+    filterPill: {
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: PARENT_RADIUS.pill,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    filterPillActive: {
+      backgroundColor: colors.amber,
+      borderColor: colors.amber,
+    },
+    filterText: { fontSize: 13, fontWeight: '700', color: colors.textSecondary },
+    filterTextActive: { color: colors.amberOn },
+    list: { gap: 10 },
+    alertCard: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 12,
+      backgroundColor: colors.surface,
+      borderRadius: PARENT_RADIUS.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 14,
+    },
+    alertCardUnread: {
+      borderColor: colors.brandAccent,
+      backgroundColor: colors.surfaceElevated,
+    },
+    iconBox: {
+      width: 42,
+      height: 42,
+      borderRadius: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    cardTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+      marginBottom: 6,
+    },
+    timeRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    unreadDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 99,
+      backgroundColor: colors.amber,
+    },
+    timeText: { fontSize: 11, color: colors.textMuted, fontWeight: '600' },
+    titleText: { fontSize: 15, fontWeight: '800', color: colors.heading },
+    messageText: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      marginTop: 3,
+      lineHeight: 18,
+    },
+    emptyBox: {
+      alignItems: 'center',
+      paddingVertical: 40,
+      gap: 8,
+    },
+    emptyText: { fontSize: 14, color: colors.textMuted, fontWeight: '600' },
+  });

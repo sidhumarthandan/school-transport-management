@@ -1,11 +1,35 @@
 import {
+  ALERT_CATEGORY_RULES,
+  BOARDING_STATUS_LABELS,
+  EMERGENCY_CONTACT_DEFAULTS,
+  PARENT_DEFAULTS,
+  TRIP_DIRECTION_LABELS,
+} from '../constants/parentConstants';
+import {
+  AlertCategory,
   AttendanceHistoryItem,
   EmergencyContactItem,
   ParentAlertItem,
   ParentChildItem,
   RouteStopItem,
+  StopProgressState,
   TransportRequestItem,
+  TripEventItem,
 } from '../types/parent.types';
+
+export interface BackendParentStop {
+  id: number;
+  order: number;
+  name: string;
+  landmark?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  scheduledTime: string;
+  actualTime?: string;
+  isYourStop: boolean;
+  isSchool: boolean;
+  state: StopProgressState;
+}
 
 export interface BackendParentChild {
   id: number;
@@ -15,15 +39,31 @@ export interface BackendParentChild {
   etaMinutes: number;
   pickupStopName: string;
   pickupTime: string;
+  routeId: number;
   routeCode: string;
   routeName: string;
   busCode: string | null;
   registrationNumber: string | null;
   gpsStatus: 'live' | 'stale' | 'offline' | null;
   lastGpsAt: string | null;
+  tripId: number | null;
+  tripType: string | null;
   tripStatus: string | null;
+  scheduledStart: string | null;
   nextStopName: string | null;
   delayMinutes?: number | null;
+  driverName: string | null;
+  driverPhoneMasked: string | null;
+  attendantName: string | null;
+  attendantPhoneMasked: string | null;
+  progressPercent?: number;
+  stops?: BackendParentStop[];
+}
+
+export interface BackendApiSuccessEnvelope<T> {
+  success: boolean;
+  message: string;
+  data: T;
 }
 
 export interface BackendParentPayload {
@@ -35,305 +75,261 @@ export interface BackendParentPayload {
     severity: 'info' | 'warning' | 'critical';
     createdAt?: string;
   }[];
+  unreadAlertsCount?: number;
   emergencyPhone: string;
 }
 
-function formatGpsTimestamp(iso: string | null, gpsStatus: string | null): string {
-  if (gpsStatus === 'offline') return 'No recent signal (offline)';
-  if (!iso) return '07:24 AM (12s ago)';
+export function formatGpsTimestamp(iso: string | null, gpsStatus: string | null): string {
+  if (gpsStatus === 'offline') return PARENT_DEFAULTS.OFFLINE_GPS_LABEL;
+  if (!iso) return PARENT_DEFAULTS.DEFAULT_TIME_PLACEHOLDER;
+
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '07:24 AM (12s ago)';
-  const hh = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  return gpsStatus === 'stale' ? `${hh} (6m ago)` : `${hh} (12s ago)`;
+  if (Number.isNaN(date.getTime())) return PARENT_DEFAULTS.DEFAULT_TIME_PLACEHOLDER;
+
+  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
-function buildRouteStops(child: BackendParentChild): RouteStopItem[] {
-  const stopName = child.pickupStopName || 'Anna Nagar Tower Park';
-  const isBoarded = child.boardingStatus === 'boarded' || child.boardingStatus === 'dropped';
+function formatAlertTime(iso?: string): string {
+  if (!iso) return PARENT_DEFAULTS.DEFAULT_TIME_PLACEHOLDER;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return PARENT_DEFAULTS.DEFAULT_TIME_PLACEHOLDER;
+  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
 
-  return [
-    {
-      id: `${child.id}-s1`,
-      order: 1,
-      name: 'Thirumangalam Metro Stop',
-      landmark: 'Near Metro Gate B',
-      scheduledTime: '07:15 AM',
-      actualTime: '07:16 AM',
-      state: 'completed',
-    },
-    {
-      id: `${child.id}-s2`,
-      order: 2,
-      name: stopName,
-      landmark: 'Opposite Main Park Gate',
-      scheduledTime: child.pickupTime || '07:25 AM',
-      actualTime: isBoarded ? child.pickupTime || '07:25 AM' : undefined,
-      isYourStop: true,
-      state: isBoarded ? 'completed' : 'current',
-    },
-    {
-      id: `${child.id}-s3`,
-      order: 3,
-      name: 'Shanthi Colony Gate',
-      landmark: 'Signal Junction',
-      scheduledTime: '07:35 AM',
-      state: isBoarded ? 'current' : 'upcoming',
-    },
-    {
-      id: `${child.id}-s4`,
-      order: 4,
-      name: 'Greenfield Main Campus',
-      landmark: 'School Gate 2',
-      scheduledTime: '07:55 AM',
-      isSchool: true,
-      state: child.boardingStatus === 'dropped' ? 'completed' : 'upcoming',
-    },
-  ];
+export function mapBackendStops(
+  childId: number,
+  stops: BackendParentStop[]
+): RouteStopItem[] {
+  return stops.map((stop) => ({
+    id: `${childId}-s${stop.id}`,
+    order: stop.order,
+    name: stop.name,
+    landmark: stop.landmark || undefined,
+    latitude: stop.latitude ?? null,
+    longitude: stop.longitude ?? null,
+    scheduledTime: stop.scheduledTime,
+    actualTime: stop.actualTime || (stop.state === 'completed' ? stop.scheduledTime : undefined),
+    isYourStop: stop.isYourStop,
+    isSchool: stop.isSchool,
+    state: stop.state,
+  }));
+}
+
+function mapRouteStops(row: BackendParentChild): RouteStopItem[] {
+  if (!row.stops || row.stops.length === 0) {
+    return [
+      {
+        id: `${row.id}-stop`,
+        order: 1,
+        name: row.pickupStopName,
+        scheduledTime: row.pickupTime || PARENT_DEFAULTS.EMPTY_LABEL,
+        isYourStop: true,
+        state: row.boardingStatus === 'boarded' || row.boardingStatus === 'dropped' ? 'completed' : 'current',
+      },
+    ];
+  }
+
+  return mapBackendStops(row.id, row.stops);
+}
+
+function buildTripEvents(row: BackendParentChild, stops: RouteStopItem[]): TripEventItem[] {
+  const events: TripEventItem[] = [];
+  const busLabel = row.busCode || PARENT_DEFAULTS.UNASSIGNED_LABEL;
+
+  if (row.scheduledStart) {
+    events.push({
+      id: `${row.id}-start`,
+      time: row.scheduledStart,
+      title: 'Trip Scheduled',
+      description: `${busLabel} assigned on Route ${row.routeCode}.`,
+      tone: 'info',
+    });
+  }
+
+  stops
+    .filter((s) => s.state === 'completed')
+    .forEach((stop) => {
+      events.push({
+        id: `${row.id}-${stop.id}`,
+        time: stop.actualTime || stop.scheduledTime,
+        title: `Cleared ${stop.name}`,
+        description: `Stop ${stop.order} completed.`,
+        tone: 'success',
+      });
+    });
+
+  if (row.boardingStatus === 'boarded') {
+    events.push({
+      id: `${row.id}-boarded`,
+      time: row.pickupTime || PARENT_DEFAULTS.DEFAULT_TIME_PLACEHOLDER,
+      title: `${row.fullName.split(' ')[0]} Boarded`,
+      description: `Verified boarding at ${row.pickupStopName}.`,
+      tone: 'success',
+    });
+  } else if (row.nextStopName) {
+    events.push({
+      id: `${row.id}-next`,
+      time: PARENT_DEFAULTS.DEFAULT_TIME_PLACEHOLDER,
+      title: `Next Stop: ${row.nextStopName}`,
+      description: `Estimated ${row.etaMinutes ?? 0} mins away from ${row.pickupStopName}.`,
+      tone: 'warning',
+    });
+  }
+
+  return events;
 }
 
 export function mapBackendChildren(
   rows: BackendParentChild[],
   schoolName: string
 ): ParentChildItem[] {
-  return rows.map((row, idx) => {
-    const gpsStatus = row.gpsStatus ?? 'live';
-    const isBoarded = row.boardingStatus === 'boarded';
-    const stops = buildRouteStops(row);
+  return rows.map((row) => {
+    const gpsStatus = row.gpsStatus ?? PARENT_DEFAULTS.GPS_STATUS;
+    const stops = mapRouteStops(row);
+    const schoolStop = stops.find((s) => s.isSchool);
+    const tripDirection =
+      (row.tripType && TRIP_DIRECTION_LABELS[row.tripType]) || TRIP_DIRECTION_LABELS.morning_pickup;
 
     return {
       id: row.id,
       fullName: row.fullName,
       gradeSection: row.gradeSection,
       schoolName,
-      guardianScope: idx === 0 ? 'Primary Guardian' : 'Primary Guardian',
+      guardianScope: PARENT_DEFAULTS.GUARDIAN_SCOPE,
       boardingStatus: row.boardingStatus,
       latestAttendanceLabel:
-        row.boardingStatus === 'boarded'
-          ? 'Boarded at Stop'
-          : row.boardingStatus === 'dropped'
-            ? 'Dropped at School'
-            : row.boardingStatus === 'absent'
-              ? 'Marked Absent'
-              : 'Awaiting Pickup',
-      latestAttendanceTime: row.boardingStatus === 'boarded' ? row.pickupTime || '07:25 AM' : 'Today',
-      etaMinutes: row.etaMinutes ?? 6,
+        BOARDING_STATUS_LABELS[row.boardingStatus] || BOARDING_STATUS_LABELS.pending,
+      latestAttendanceTime:
+        row.boardingStatus === 'boarded' && row.pickupTime
+          ? row.pickupTime
+          : PARENT_DEFAULTS.DEFAULT_TIME_PLACEHOLDER,
+      etaMinutes: row.etaMinutes ?? 0,
       pickupStopName: row.pickupStopName,
-      pickupLandmark: 'Opposite Main Park Gate',
-      morningPickupTime: row.pickupTime || '07:25 AM',
-      afternoonDropTime: '03:45 PM',
+      pickupLandmark: PARENT_DEFAULTS.EMPTY_LABEL,
+      morningPickupTime: row.pickupTime || PARENT_DEFAULTS.EMPTY_LABEL,
+      afternoonDropTime: schoolStop?.scheduledTime || PARENT_DEFAULTS.EMPTY_LABEL,
       routeCode: row.routeCode,
       routeName: row.routeName,
-      busCode: row.busCode || 'BUS-04',
-      registrationNumber: row.registrationNumber || 'TN-09-AB-4410',
-      driverName: 'Karthik Raj',
-      driverPhoneMasked: '+91 98••• •3211',
-      attendantName: 'Meena Kumari',
-      attendantPhoneMasked: '+91 98••• •3212',
+      busCode: row.busCode || PARENT_DEFAULTS.UNASSIGNED_LABEL,
+      registrationNumber: row.registrationNumber || PARENT_DEFAULTS.EMPTY_LABEL,
+      driverName: row.driverName || PARENT_DEFAULTS.UNASSIGNED_LABEL,
+      driverPhoneMasked: row.driverPhoneMasked || PARENT_DEFAULTS.EMPTY_LABEL,
+      attendantName: row.attendantName || PARENT_DEFAULTS.UNASSIGNED_LABEL,
+      attendantPhoneMasked: row.attendantPhoneMasked || PARENT_DEFAULTS.EMPTY_LABEL,
       gpsStatus,
       lastGpsAtLabel: formatGpsTimestamp(row.lastGpsAt, gpsStatus),
-      tripDirection: 'Morning Pickup',
-      tripStatus: row.tripStatus || 'in_progress',
+      tripId: row.tripId ?? null,
+      tripDirection,
+      tripStatus: row.tripStatus || PARENT_DEFAULTS.TRIP_STATUS,
       nextStopName: row.nextStopName || row.pickupStopName,
       delayMinutes: Number(row.delayMinutes || 0),
-      progressPercent: isBoarded ? 62 : 38,
+      progressPercent: row.progressPercent ?? 0,
       stops,
-      tripEvents: [
-        {
-          id: `${row.id}-e1`,
-          time: '07:10 AM',
-          title: 'Trip Started',
-          description: `${row.busCode || 'BUS-04'} departed from depot on Route ${row.routeCode}.`,
-          tone: 'info',
-        },
-        {
-          id: `${row.id}-e2`,
-          time: '07:16 AM',
-          title: 'Stop 1 Cleared',
-          description: 'Thirumangalam Metro Stop pickup completed on schedule.',
-          tone: 'success',
-        },
-        {
-          id: `${row.id}-e3`,
-          time: isBoarded ? row.pickupTime || '07:25 AM' : '07:22 AM',
-          title: isBoarded ? `${row.fullName.split(' ')[0]} Boarded` : 'Approaching Assigned Stop',
-          description: isBoarded
-            ? `Verified boarding at ${row.pickupStopName}.`
-            : `Bus is ${row.etaMinutes ?? 6} mins away from ${row.pickupStopName}.`,
-          tone: isBoarded ? 'success' : 'warning',
-        },
-      ],
+      tripEvents: buildTripEvents(row, stops),
     };
   });
+}
+
+function resolveAlertCategory(title: string, message: string): AlertCategory {
+  const lower = `${title} ${message}`.toLowerCase();
+  const matched = ALERT_CATEGORY_RULES.find((rule) =>
+    rule.keywords.some((kw) => lower.includes(kw))
+  );
+  return matched ? matched.category : 'trip';
 }
 
 export function mapBackendAlerts(
   rows: BackendParentPayload['alerts'],
   children: ParentChildItem[]
 ): ParentAlertItem[] {
-  const defaultChild = children[0]?.fullName || 'Aarav Krishnan';
-  const defaultBus = children[0]?.busCode || 'BUS-04';
+  const primaryChild = children[0];
+  const childLabel = primaryChild?.fullName || PARENT_DEFAULTS.UNASSIGNED_LABEL;
+  const busLabel = primaryChild?.busCode || PARENT_DEFAULTS.UNASSIGNED_LABEL;
+  const tripLabel = primaryChild
+    ? `${primaryChild.tripDirection} • ${primaryChild.routeCode}`
+    : PARENT_DEFAULTS.EMPTY_LABEL;
 
-  const mapped: ParentAlertItem[] = rows.map((row, index) => {
-    const lower = `${row.title} ${row.message}`.toLowerCase();
-    const category = lower.includes('board')
-      ? 'boarding'
-      : lower.includes('delay')
-        ? 'delay'
-        : lower.includes('sos') || lower.includes('emerg')
-          ? 'emergency'
-          : lower.includes('approach') || lower.includes('away')
-            ? 'approaching'
-            : 'trip';
-
-    return {
-      id: `api-${row.id}`,
-      category,
-      severity: row.severity || 'info',
-      title: row.title,
-      message: row.message,
-      childName: defaultChild,
-      busCode: defaultBus,
-      tripLabel: 'Morning Pickup • Route R-12',
-      eventTime: index === 0 ? 'Today, 07:25 AM' : 'Today, 07:10 AM',
-      unread: index === 0,
-    };
-  });
-
-  if (mapped.length < 3) {
-    mapped.push({
-      id: 'local-approaching-1',
-      category: 'approaching',
-      severity: 'warning',
-      title: 'Bus 5 mins away from your stop',
-      message: `${defaultBus} is approaching ${children[0]?.pickupStopName || 'Anna Nagar Tower Park'}. Please be ready at the pickup point.`,
-      childName: defaultChild,
-      busCode: defaultBus,
-      tripLabel: 'Morning Pickup • Route R-12',
-      eventTime: 'Today, 07:20 AM',
-      unread: true,
-    });
-  }
-
-  return mapped;
+  return rows.map((row, index) => ({
+    id: `api-${row.id}`,
+    category: resolveAlertCategory(row.title, row.message),
+    severity: row.severity || 'info',
+    title: row.title,
+    message: row.message,
+    childName: childLabel,
+    busCode: busLabel,
+    tripLabel,
+    eventTime: formatAlertTime(row.createdAt),
+    unread: index === 0,
+  }));
 }
 
 export function buildInitialAttendance(children: ParentChildItem[]): AttendanceHistoryItem[] {
-  const items: AttendanceHistoryItem[] = [];
-  children.forEach((child) => {
-    items.push(
-      {
-        id: `att-${child.id}-1`,
-        childId: child.id,
-        dateLabel: 'Today • Dec 16',
-        busCode: child.busCode,
-        direction: 'Morning Pickup',
-        stopName: child.pickupStopName,
-        boardingStatus: child.boardingStatus === 'boarded' ? 'Boarded' : 'Pending',
-        boardingTime: child.boardingStatus === 'boarded' ? child.morningPickupTime : '--',
-        deboardingStatus: child.boardingStatus === 'dropped' ? 'Dropped' : 'Pending',
-        deboardingTime: child.boardingStatus === 'dropped' ? '07:55 AM' : '--',
-      },
-      {
-        id: `att-${child.id}-2`,
-        childId: child.id,
-        dateLabel: 'Yesterday • Dec 15',
-        busCode: child.busCode,
-        direction: 'Afternoon Drop-off',
-        stopName: child.pickupStopName,
-        boardingStatus: 'Boarded',
-        boardingTime: '03:15 PM',
-        deboardingStatus: 'Dropped',
-        deboardingTime: '03:46 PM',
-      },
-      {
-        id: `att-${child.id}-3`,
-        childId: child.id,
-        dateLabel: 'Yesterday • Dec 15',
-        busCode: child.busCode,
-        direction: 'Morning Pickup',
-        stopName: child.pickupStopName,
-        boardingStatus: 'Boarded',
-        boardingTime: child.morningPickupTime,
-        deboardingStatus: 'Dropped',
-        deboardingTime: '07:53 AM',
-      }
-    );
-  });
-  return items;
+  return children.map((child) => ({
+    id: `att-${child.id}-today`,
+    childId: child.id,
+    dateLabel: PARENT_DEFAULTS.DEFAULT_TIME_PLACEHOLDER,
+    busCode: child.busCode,
+    direction: child.tripDirection,
+    stopName: child.pickupStopName,
+    boardingStatus:
+      child.boardingStatus === 'boarded' || child.boardingStatus === 'dropped'
+        ? 'Boarded'
+        : child.boardingStatus === 'absent'
+          ? 'Absent'
+          : 'Pending',
+    boardingTime:
+      child.boardingStatus === 'boarded' || child.boardingStatus === 'dropped'
+        ? child.morningPickupTime
+        : PARENT_DEFAULTS.EMPTY_LABEL,
+    deboardingStatus: child.boardingStatus === 'dropped' ? 'Dropped' : 'Pending',
+    deboardingTime:
+      child.boardingStatus === 'dropped' ? child.afternoonDropTime : PARENT_DEFAULTS.EMPTY_LABEL,
+  }));
 }
 
-export function buildInitialRequests(children: ParentChildItem[]): TransportRequestItem[] {
-  const first = children[0];
-  const second = children[1] || first;
-  if (!first) return [];
-
-  return [
-    {
-      id: 'req-1',
-      childId: first.id,
-      childName: first.fullName,
-      type: 'pickup_change',
-      status: 'PENDING',
-      tripsAffected: 'Morning Only',
-      dateLabel: '2026-12-17',
-      temporaryStop: 'Shanthi Colony Gate',
-      authorizedReceiver: 'Lakshmi Krishnan (+91 98400 11223)',
-      reason: 'Temporary pickup from grandparent residence',
-      createdAtLabel: 'Submitted today at 08:15 AM',
-    },
-    {
-      id: 'req-2',
-      childId: second.id,
-      childName: second.fullName,
-      type: 'leave',
-      status: 'APPROVED',
-      tripsAffected: 'Both',
-      dateLabel: '2026-12-12',
-      reason: 'Family outstation travel',
-      adminRemarks: 'Approved by Transport Office. Attendant notified.',
-      createdAtLabel: 'Dec 10, 2026',
-    },
-  ];
+export function buildInitialRequests(_children: ParentChildItem[]): TransportRequestItem[] {
+  return [];
 }
 
-export function buildEmergencyContacts(schoolEmergencyPhone: string): EmergencyContactItem[] {
-  const controlPhone = schoolEmergencyPhone || '+91-44-2621-4400';
-  return [
-    {
-      id: 'ec-1',
-      title: 'School Transport Control Room',
-      subtitle: '24/7 dispatch & live route support',
-      phone: controlPhone.replace(/[^+\d]/g, ''),
-      displayPhone: controlPhone,
-      badge: 'Primary Desk',
+export function buildEmergencyContacts(
+  schoolEmergencyPhone: string,
+  primaryChild?: ParentChildItem
+): EmergencyContactItem[] {
+  const contacts: EmergencyContactItem[] = [];
+
+  if (schoolEmergencyPhone) {
+    contacts.push({
+      id: 'ec-control-room',
+      title: EMERGENCY_CONTACT_DEFAULTS.CONTROL_ROOM_TITLE,
+      subtitle: EMERGENCY_CONTACT_DEFAULTS.CONTROL_ROOM_SUBTITLE,
+      phone: schoolEmergencyPhone.replace(/[^+\d]/g, ''),
+      displayPhone: schoolEmergencyPhone,
+      badge: EMERGENCY_CONTACT_DEFAULTS.CONTROL_ROOM_BADGE,
       priority: 'primary',
-    },
-    {
-      id: 'ec-2',
-      title: 'Safety & Admin Desk',
-      subtitle: 'Custody, delays & emergency escalation',
-      phone: '+914426214499',
-      displayPhone: '+91-44-2621-4499',
-      badge: 'Safety Lead',
-      priority: 'primary',
-    },
-    {
-      id: 'ec-3',
-      title: 'Route R-12 Attendant (Proxy)',
-      subtitle: 'Masked school-audited proxy line (Meena Kumari)',
-      phone: '+914426214412',
-      displayPhone: '+91-44-2621-4412 (Proxy)',
-      badge: 'Masked Proxy',
+    });
+  }
+
+  if (primaryChild && primaryChild.attendantName !== PARENT_DEFAULTS.UNASSIGNED_LABEL) {
+    contacts.push({
+      id: 'ec-crew-info',
+      title: `${primaryChild.routeCode} Attendant`,
+      subtitle: `${primaryChild.attendantName} (${primaryChild.busCode})`,
+      phone: schoolEmergencyPhone ? schoolEmergencyPhone.replace(/[^+\d]/g, '') : EMERGENCY_CONTACT_DEFAULTS.NATIONAL_HELPLINE_NUMBER,
+      displayPhone: primaryChild.attendantPhoneMasked,
+      badge: 'Route Crew',
       priority: 'secondary',
-    },
-    {
-      id: 'ec-4',
-      title: 'National Emergency Helpline',
-      subtitle: 'Police, Ambulance & Fire emergency response',
-      phone: '112',
-      displayPhone: '112',
-      badge: 'Emergency',
-      priority: 'critical',
-    },
-  ];
+    });
+  }
+
+  contacts.push({
+    id: 'ec-national-sos',
+    title: EMERGENCY_CONTACT_DEFAULTS.NATIONAL_HELPLINE_TITLE,
+    subtitle: EMERGENCY_CONTACT_DEFAULTS.NATIONAL_HELPLINE_SUBTITLE,
+    phone: EMERGENCY_CONTACT_DEFAULTS.NATIONAL_HELPLINE_NUMBER,
+    displayPhone: EMERGENCY_CONTACT_DEFAULTS.NATIONAL_HELPLINE_NUMBER,
+    badge: EMERGENCY_CONTACT_DEFAULTS.NATIONAL_HELPLINE_BADGE,
+    priority: 'critical',
+  });
+
+  return contacts;
 }

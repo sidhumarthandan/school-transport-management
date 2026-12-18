@@ -8,13 +8,14 @@ import {
   ParentStatusBadge,
 } from '../../components/ParentPrimitives';
 import { useParent } from '../../store/ParentContext';
-import { PARENT_COLORS, PARENT_RADIUS } from '../../theme/parentTheme';
+import { PARENT_RADIUS, ParentColors } from '../../theme/parentTheme';
 
 type FilterType = 'all' | 'pickup' | 'dropoff';
 
 export function AttendanceHistoryScreen() {
   const navigation = useNavigation();
-  const { t, selectedChild, attendance } = useParent();
+  const { t, colors, selectedChild, attendance } = useParent();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [filter, setFilter] = useState<FilterType>('all');
 
   const records = useMemo(() => {
@@ -100,51 +101,52 @@ export function AttendanceHistoryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  filterRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 14,
-  },
-  filterPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: PARENT_RADIUS.pill,
-    backgroundColor: PARENT_COLORS.surface,
-    borderWidth: 1,
-    borderColor: PARENT_COLORS.border,
-  },
-  filterPillActive: {
-    backgroundColor: PARENT_COLORS.navy,
-    borderColor: PARENT_COLORS.navy,
-  },
-  filterText: { fontSize: 13, fontWeight: '700', color: PARENT_COLORS.textSecondary },
-  filterTextActive: { color: PARENT_COLORS.white },
-  list: { gap: 12 },
-  card: {
-    backgroundColor: PARENT_COLORS.surface,
-    borderRadius: PARENT_RADIUS.lg,
-    borderWidth: 1,
-    borderColor: PARENT_COLORS.border,
-    padding: 14,
-  },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 6,
-  },
-  dateText: { fontSize: 13, fontWeight: '700', color: PARENT_COLORS.textMuted },
-  directionText: { fontSize: 16, fontWeight: '800', color: PARENT_COLORS.navy },
-  stopText: { fontSize: 13, color: PARENT_COLORS.textSecondary, marginTop: 2, marginBottom: 12 },
-  statusGrid: { flexDirection: 'row', gap: 10 },
-  statusBox: {
-    flex: 1,
-    backgroundColor: PARENT_COLORS.mutedSurface,
-    borderRadius: PARENT_RADIUS.md,
-    padding: 10,
-  },
-  statusLabel: { fontSize: 11, fontWeight: '700', color: PARENT_COLORS.textMuted },
-  badgeSpacer: { marginTop: 6, marginBottom: 4 },
-  timeText: { fontSize: 12, fontWeight: '700', color: PARENT_COLORS.text },
-});
+const createStyles = (colors: ParentColors) =>
+  StyleSheet.create({
+    filterRow: {
+      flexDirection: 'row',
+      gap: 8,
+      marginBottom: 14,
+    },
+    filterPill: {
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: PARENT_RADIUS.pill,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    filterPillActive: {
+      backgroundColor: colors.amber,
+      borderColor: colors.amber,
+    },
+    filterText: { fontSize: 13, fontWeight: '700', color: colors.textSecondary },
+    filterTextActive: { color: colors.amberOn },
+    list: { gap: 12 },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: PARENT_RADIUS.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 14,
+    },
+    topRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 6,
+    },
+    dateText: { fontSize: 13, fontWeight: '700', color: colors.textMuted },
+    directionText: { fontSize: 16, fontWeight: '800', color: colors.heading },
+    stopText: { fontSize: 13, color: colors.textSecondary, marginTop: 2, marginBottom: 12 },
+    statusGrid: { flexDirection: 'row', gap: 10 },
+    statusBox: {
+      flex: 1,
+      backgroundColor: colors.mutedSurface,
+      borderRadius: PARENT_RADIUS.md,
+      padding: 10,
+    },
+    statusLabel: { fontSize: 11, fontWeight: '700', color: colors.textMuted },
+    badgeSpacer: { marginTop: 6, marginBottom: 4 },
+    timeText: { fontSize: 12, fontWeight: '700', color: colors.text },
+  });

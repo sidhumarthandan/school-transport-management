@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -11,9 +11,10 @@ import {
   ParentButton,
   ParentScreenContainer,
   ParentStatusBadge,
+  ThemeToggle,
 } from '../components/ParentPrimitives';
 import { useParent } from '../store/ParentContext';
-import { PARENT_COLORS, PARENT_RADIUS } from '../theme/parentTheme';
+import { PARENT_RADIUS, ParentColors } from '../theme/parentTheme';
 import { ParentStackParamList } from '../types/parent.types';
 
 type Nav = NativeStackNavigationProp<ParentStackParamList>;
@@ -23,6 +24,7 @@ export function ParentHomeScreen() {
   const { user } = useAuth();
   const {
     t,
+    colors,
     selectedChild,
     effectiveConnectivity,
     alerts,
@@ -31,6 +33,7 @@ export function ParentHomeScreen() {
     error,
     refresh,
   } = useParent();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   const latestAlert = alerts[0] || null;
   const isOffline = effectiveConnectivity === 'offline';
@@ -45,11 +48,11 @@ export function ParentHomeScreen() {
 
   return (
     <ParentScreenContainer refreshing={refreshing} onRefresh={refresh}>
-      {/* Top Greeting & LanguageToggle */}
+      {/* Top Greeting, ThemeToggle & LanguageToggle */}
       <View style={styles.topRow}>
         <View style={{ flex: 1 }}>
           <View style={styles.portalPill}>
-            <Ionicons name="bus" size={12} color={PARENT_COLORS.amber} />
+            <Ionicons name="bus" size={12} color={colors.amber} />
             <Text style={styles.portalPillText}>{t('parentPortal')}</Text>
           </View>
           <Text style={styles.greetingText}>
@@ -59,7 +62,10 @@ export function ParentHomeScreen() {
             {user?.schoolName} • {user?.campusName}
           </Text>
         </View>
-        <LanguageToggle />
+        <View style={styles.topActions}>
+          <ThemeToggle compact />
+          <LanguageToggle />
+        </View>
       </View>
 
       <ChildSelectorBar />
@@ -74,11 +80,11 @@ export function ParentHomeScreen() {
 
       {loading && !selectedChild ? (
         <View style={styles.centerState}>
-          <ActivityIndicator size="large" color={PARENT_COLORS.navy} />
+          <ActivityIndicator size="large" color={colors.brandAccent} />
         </View>
       ) : error && !selectedChild ? (
         <View style={styles.errorCard}>
-          <Ionicons name="alert-circle" size={20} color={PARENT_COLORS.error} />
+          <Ionicons name="alert-circle" size={20} color={colors.error} />
           <Text style={styles.errorText}>{error}</Text>
           <ParentButton title="Retry" onPress={refresh} variant="outline" />
         </View>
@@ -88,7 +94,7 @@ export function ParentHomeScreen() {
           <View style={styles.heroCard}>
             <View style={styles.heroHeaderRow}>
               <View style={styles.busBadge}>
-                <Ionicons name="bus" size={15} color={PARENT_COLORS.navy} />
+                <Ionicons name="bus" size={15} color={colors.amberOn} />
                 <Text style={styles.busBadgeText}>
                   {selectedChild.busCode} • {selectedChild.routeCode}
                 </Text>
@@ -164,7 +170,7 @@ export function ParentHomeScreen() {
                   <Ionicons
                     name={latestAlert.severity === 'warning' ? 'warning' : 'notifications'}
                     size={16}
-                    color={latestAlert.severity === 'warning' ? PARENT_COLORS.amberDark : PARENT_COLORS.info}
+                    color={latestAlert.severity === 'warning' ? colors.amberDark : colors.info}
                   />
                   <Text style={styles.alertKicker}>{t('latestAlertTitle')}</Text>
                 </View>
@@ -192,8 +198,8 @@ export function ParentHomeScreen() {
               onPress={() => navigation.navigate('ChildTransportDetails', { childId: selectedChild.id })}
               style={styles.quickCard}
             >
-              <View style={[styles.quickIcon, { backgroundColor: PARENT_COLORS.navySoft }]}>
-                <Ionicons name="id-card-outline" size={22} color={PARENT_COLORS.navy} />
+              <View style={[styles.quickIcon, { backgroundColor: colors.brandSoftBg }]}>
+                <Ionicons name="id-card-outline" size={22} color={colors.heading} />
               </View>
               <Text style={styles.quickTitle}>{t('actionTransportDetails')}</Text>
               <Text style={styles.quickSub}>{t('actionTransportSub')}</Text>
@@ -204,8 +210,8 @@ export function ParentHomeScreen() {
               onPress={() => navigation.navigate('AttendanceHistory', { childId: selectedChild.id })}
               style={styles.quickCard}
             >
-              <View style={[styles.quickIcon, { backgroundColor: PARENT_COLORS.successBg }]}>
-                <Ionicons name="checkmark-done-circle-outline" size={22} color={PARENT_COLORS.success} />
+              <View style={[styles.quickIcon, { backgroundColor: colors.successBg }]}>
+                <Ionicons name="checkmark-done-circle-outline" size={22} color={colors.success} />
               </View>
               <Text style={styles.quickTitle}>{t('actionAttendance')}</Text>
               <Text style={styles.quickSub}>{t('actionAttendanceSub')}</Text>
@@ -216,8 +222,8 @@ export function ParentHomeScreen() {
               onPress={() => navigation.navigate('Requests', { childId: selectedChild.id })}
               style={styles.quickCard}
             >
-              <View style={[styles.quickIcon, { backgroundColor: PARENT_COLORS.amberBg }]}>
-                <Ionicons name="calendar-outline" size={22} color={PARENT_COLORS.amberDark} />
+              <View style={[styles.quickIcon, { backgroundColor: colors.amberBg }]}>
+                <Ionicons name="calendar-outline" size={22} color={colors.amberDark} />
               </View>
               <Text style={styles.quickTitle}>{t('actionRequests')}</Text>
               <Text style={styles.quickSub}>{t('actionRequestsSub')}</Text>
@@ -228,8 +234,8 @@ export function ParentHomeScreen() {
               onPress={() => navigation.navigate('EmergencyContacts')}
               style={styles.quickCard}
             >
-              <View style={[styles.quickIcon, { backgroundColor: PARENT_COLORS.errorBg }]}>
-                <Ionicons name="call-outline" size={22} color={PARENT_COLORS.error} />
+              <View style={[styles.quickIcon, { backgroundColor: colors.errorBg }]}>
+                <Ionicons name="call-outline" size={22} color={colors.error} />
               </View>
               <Text style={styles.quickTitle}>{t('actionEmergency')}</Text>
               <Text style={styles.quickSub}>{t('actionEmergencySub')}</Text>
@@ -241,205 +247,215 @@ export function ParentHomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 10,
-    marginBottom: 14,
-  },
-  portalPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: 5,
-    backgroundColor: PARENT_COLORS.navy,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: PARENT_RADIUS.pill,
-    marginBottom: 6,
-  },
-  portalPillText: {
-    color: PARENT_COLORS.white,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-  },
-  greetingText: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: PARENT_COLORS.navy,
-  },
-  schoolSub: {
-    fontSize: 12,
-    color: PARENT_COLORS.textMuted,
-    marginTop: 2,
-  },
-  centerState: { paddingVertical: 48, alignItems: 'center' },
-  errorCard: {
-    backgroundColor: PARENT_COLORS.errorBg,
-    borderColor: PARENT_COLORS.errorBorder,
-    borderWidth: 1,
-    borderRadius: PARENT_RADIUS.md,
-    padding: 16,
-    gap: 10,
-  },
-  errorText: { color: PARENT_COLORS.error, fontSize: 13, fontWeight: '600' },
+const createStyles = (colors: ParentColors) =>
+  StyleSheet.create({
+    topRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      gap: 10,
+      marginBottom: 14,
+    },
+    topActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    portalPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      alignSelf: 'flex-start',
+      gap: 5,
+      backgroundColor: colors.heroBg,
+      borderWidth: 1,
+      borderColor: colors.heroBorder,
+      paddingHorizontal: 9,
+      paddingVertical: 4,
+      borderRadius: PARENT_RADIUS.pill,
+      marginBottom: 6,
+    },
+    portalPillText: {
+      color: colors.heroText,
+      fontSize: 10,
+      fontWeight: '800',
+      letterSpacing: 0.8,
+    },
+    greetingText: {
+      fontSize: 22,
+      fontWeight: '800',
+      color: colors.heading,
+    },
+    schoolSub: {
+      fontSize: 12,
+      color: colors.textMuted,
+      marginTop: 2,
+    },
+    centerState: { paddingVertical: 48, alignItems: 'center' },
+    errorCard: {
+      backgroundColor: colors.errorBg,
+      borderColor: colors.errorBorder,
+      borderWidth: 1,
+      borderRadius: PARENT_RADIUS.md,
+      padding: 16,
+      gap: 10,
+    },
+    errorText: { color: colors.error, fontSize: 13, fontWeight: '600' },
 
-  heroCard: {
-    backgroundColor: PARENT_COLORS.navy,
-    borderRadius: PARENT_RADIUS.xl,
-    padding: 16,
-    marginBottom: 14,
-  },
-  heroHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    flexWrap: 'wrap',
-  },
-  busBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: PARENT_COLORS.amber,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: PARENT_RADIUS.pill,
-  },
-  busBadgeText: {
-    color: PARENT_COLORS.navy,
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  heroHeadline: {
-    color: PARENT_COLORS.white,
-    fontSize: 18,
-    fontWeight: '800',
-    marginTop: 12,
-  },
-  heroRouteSub: {
-    color: '#CBD5E1',
-    fontSize: 13,
-    marginTop: 3,
-  },
-  heroMetrics: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 14,
-    marginBottom: 14,
-  },
-  metricTile: {
-    flex: 1,
-    backgroundColor: PARENT_COLORS.navyLight,
-    borderRadius: PARENT_RADIUS.md,
-    padding: 12,
-  },
-  metricLabel: {
-    color: '#94A3B8',
-    fontSize: 11,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-  },
-  metricValue: {
-    color: PARENT_COLORS.white,
-    fontSize: 14,
-    fontWeight: '700',
-    marginTop: 4,
-  },
-  metricSub: {
-    color: '#CBD5E1',
-    fontSize: 11,
-    marginTop: 6,
-    fontWeight: '600',
-  },
-  heroActions: {
-    flexDirection: 'row',
-    gap: 10,
-  },
+    heroCard: {
+      backgroundColor: colors.heroBg,
+      borderWidth: 1,
+      borderColor: colors.heroBorder,
+      borderRadius: PARENT_RADIUS.xl,
+      padding: 16,
+      marginBottom: 14,
+    },
+    heroHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+      flexWrap: 'wrap',
+    },
+    busBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      backgroundColor: colors.amber,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: PARENT_RADIUS.pill,
+    },
+    busBadgeText: {
+      color: colors.amberOn,
+      fontSize: 12,
+      fontWeight: '800',
+    },
+    heroHeadline: {
+      color: colors.heroText,
+      fontSize: 18,
+      fontWeight: '800',
+      marginTop: 12,
+    },
+    heroRouteSub: {
+      color: colors.heroSubText,
+      fontSize: 13,
+      marginTop: 3,
+    },
+    heroMetrics: {
+      flexDirection: 'row',
+      gap: 10,
+      marginTop: 14,
+      marginBottom: 14,
+    },
+    metricTile: {
+      flex: 1,
+      backgroundColor: colors.heroTileBg,
+      borderRadius: PARENT_RADIUS.md,
+      padding: 12,
+    },
+    metricLabel: {
+      color: colors.heroLabelText,
+      fontSize: 11,
+      fontWeight: '700',
+      textTransform: 'uppercase',
+    },
+    metricValue: {
+      color: colors.heroText,
+      fontSize: 14,
+      fontWeight: '700',
+      marginTop: 4,
+    },
+    metricSub: {
+      color: colors.heroSubText,
+      fontSize: 11,
+      marginTop: 6,
+      fontWeight: '600',
+    },
+    heroActions: {
+      flexDirection: 'row',
+      gap: 10,
+    },
 
-  alertCard: {
-    backgroundColor: PARENT_COLORS.surface,
-    borderRadius: PARENT_RADIUS.lg,
-    borderWidth: 1,
-    borderColor: PARENT_COLORS.border,
-    padding: 14,
-    marginBottom: 18,
-  },
-  alertTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 6,
-  },
-  alertTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  alertKicker: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: PARENT_COLORS.navy,
-    textTransform: 'uppercase',
-  },
-  viewAllLink: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: PARENT_COLORS.info,
-  },
-  alertHeadline: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: PARENT_COLORS.text,
-  },
-  alertBody: {
-    fontSize: 13,
-    color: PARENT_COLORS.textSecondary,
-    marginTop: 3,
-    lineHeight: 18,
-  },
-  alertMeta: {
-    fontSize: 11,
-    color: PARENT_COLORS.textMuted,
-    marginTop: 8,
-    fontWeight: '600',
-  },
+    alertCard: {
+      backgroundColor: colors.surface,
+      borderRadius: PARENT_RADIUS.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 14,
+      marginBottom: 18,
+    },
+    alertTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 6,
+    },
+    alertTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    alertKicker: {
+      fontSize: 12,
+      fontWeight: '800',
+      color: colors.heading,
+      textTransform: 'uppercase',
+    },
+    viewAllLink: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.info,
+    },
+    alertHeadline: {
+      fontSize: 15,
+      fontWeight: '800',
+      color: colors.text,
+    },
+    alertBody: {
+      fontSize: 13,
+      color: colors.textSecondary,
+      marginTop: 3,
+      lineHeight: 18,
+    },
+    alertMeta: {
+      fontSize: 11,
+      color: colors.textMuted,
+      marginTop: 8,
+      fontWeight: '600',
+    },
 
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: PARENT_COLORS.navy,
-    marginBottom: 10,
-  },
-  quickGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  quickCard: {
-    width: '48.4%',
-    backgroundColor: PARENT_COLORS.surface,
-    borderRadius: PARENT_RADIUS.lg,
-    borderWidth: 1,
-    borderColor: PARENT_COLORS.border,
-    padding: 14,
-  },
-  quickIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 10,
-  },
-  quickTitle: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: PARENT_COLORS.navy,
-  },
-  quickSub: {
-    fontSize: 12,
-    color: PARENT_COLORS.textMuted,
-    marginTop: 3,
-    lineHeight: 16,
-  },
-});
+    sectionTitle: {
+      fontSize: 16,
+      fontWeight: '800',
+      color: colors.heading,
+      marginBottom: 10,
+    },
+    quickGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 10,
+    },
+    quickCard: {
+      width: '48.4%',
+      backgroundColor: colors.surface,
+      borderRadius: PARENT_RADIUS.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 14,
+    },
+    quickIcon: {
+      width: 42,
+      height: 42,
+      borderRadius: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 10,
+    },
+    quickTitle: {
+      fontSize: 14,
+      fontWeight: '800',
+      color: colors.heading,
+    },
+    quickSub: {
+      fontSize: 12,
+      color: colors.textMuted,
+      marginTop: 3,
+      lineHeight: 16,
+    },
+  });

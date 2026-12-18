@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,11 +9,12 @@ import {
   ParentStatusBadge,
 } from '../../components/ParentPrimitives';
 import { useParent } from '../../store/ParentContext';
-import { PARENT_COLORS, PARENT_RADIUS } from '../../theme/parentTheme';
+import { PARENT_RADIUS, ParentColors } from '../../theme/parentTheme';
 
 export function EmergencyContactsScreen() {
   const navigation = useNavigation();
-  const { t, emergencyContacts } = useParent();
+  const { t, colors, emergencyContacts } = useParent();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   const callPhone = (phone: string) => {
     Linking.openURL(`tel:${phone}`).catch(() => {});
@@ -25,7 +26,7 @@ export function EmergencyContactsScreen() {
 
       {/* Green Offline Availability Banner */}
       <View style={styles.offlineReadyBanner}>
-        <Ionicons name="shield-checkmark" size={20} color={PARENT_COLORS.success} />
+        <Ionicons name="shield-checkmark" size={20} color={colors.success} />
         <Text style={styles.offlineReadyText}>{t('emergencyOfflineBanner')}</Text>
       </View>
 
@@ -63,52 +64,53 @@ export function EmergencyContactsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  offlineReadyBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: PARENT_COLORS.successBg,
-    borderColor: PARENT_COLORS.successBorder,
-    borderWidth: 1,
-    borderRadius: PARENT_RADIUS.md,
-    padding: 12,
-    marginBottom: 14,
-  },
-  offlineReadyText: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '700',
-    color: PARENT_COLORS.success,
-  },
-  list: { gap: 12 },
-  card: {
-    backgroundColor: PARENT_COLORS.surface,
-    borderRadius: PARENT_RADIUS.lg,
-    borderWidth: 1,
-    borderColor: PARENT_COLORS.border,
-    padding: 16,
-    gap: 12,
-  },
-  criticalCard: {
-    borderColor: PARENT_COLORS.errorBorder,
-  },
-  topRow: { flexDirection: 'row', alignItems: 'flex-start' },
-  title: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: PARENT_COLORS.navy,
-    marginTop: 8,
-  },
-  subtitle: {
-    fontSize: 12,
-    color: PARENT_COLORS.textSecondary,
-    marginTop: 2,
-  },
-  phoneText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: PARENT_COLORS.text,
-    marginTop: 6,
-  },
-});
+const createStyles = (colors: ParentColors) =>
+  StyleSheet.create({
+    offlineReadyBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      backgroundColor: colors.successBg,
+      borderColor: colors.successBorder,
+      borderWidth: 1,
+      borderRadius: PARENT_RADIUS.md,
+      padding: 12,
+      marginBottom: 14,
+    },
+    offlineReadyText: {
+      flex: 1,
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.success,
+    },
+    list: { gap: 12 },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: PARENT_RADIUS.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 16,
+      gap: 12,
+    },
+    criticalCard: {
+      borderColor: colors.errorBorder,
+    },
+    topRow: { flexDirection: 'row', alignItems: 'flex-start' },
+    title: {
+      fontSize: 16,
+      fontWeight: '800',
+      color: colors.heading,
+      marginTop: 8,
+    },
+    subtitle: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      marginTop: 2,
+    },
+    phoneText: {
+      fontSize: 14,
+      fontWeight: '800',
+      color: colors.text,
+      marginTop: 6,
+    },
+  });

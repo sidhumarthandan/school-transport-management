@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -10,9 +10,10 @@ import {
   ParentHeaderBar,
   ParentScreenContainer,
   ParentStatusBadge,
+  ThemeToggle,
 } from '../../components/ParentPrimitives';
 import { useParent } from '../../store/ParentContext';
-import { PARENT_COLORS, PARENT_RADIUS } from '../../theme/parentTheme';
+import { PARENT_RADIUS, ParentColors } from '../../theme/parentTheme';
 import { NotificationPreferences, ParentStackParamList } from '../../types/parent.types';
 
 type Nav = NativeStackNavigationProp<ParentStackParamList>;
@@ -22,11 +23,13 @@ export function ParentProfileScreen() {
   const { user, logout, requestRoleSwitch } = useAuth();
   const {
     t,
+    colors,
     childrenList,
     setSelectedChildId,
     notificationPrefs,
     toggleNotificationPref,
   } = useParent();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   const prefRows: { key: keyof NotificationPreferences; label: string }[] = [
     { key: 'approachingStop', label: t('prefApproaching') },
@@ -81,14 +84,18 @@ export function ParentProfileScreen() {
                 {child.gradeSection} • {child.busCode} ({child.pickupStopName})
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={PARENT_COLORS.textMuted} />
+            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
           </TouchableOpacity>
         ))}
       </View>
 
-      {/* Language Toggle */}
+      {/* Appearance (Light / Dark) & Language */}
       <View style={styles.card}>
         <View style={styles.rowBetween}>
+          <Text style={styles.cardTitle}>{t('appearanceLabel')}</Text>
+          <ThemeToggle />
+        </View>
+        <View style={[styles.rowBetween, styles.dividerTop]}>
           <Text style={styles.cardTitle}>{t('languageLabel')}</Text>
           <LanguageToggle />
         </View>
@@ -103,8 +110,8 @@ export function ParentProfileScreen() {
             <Switch
               value={notificationPrefs[pref.key]}
               onValueChange={() => toggleNotificationPref(pref.key)}
-              trackColor={{ false: '#CBD5E1', true: PARENT_COLORS.navy }}
-              thumbColor={notificationPrefs[pref.key] ? PARENT_COLORS.amber : '#FFFFFF'}
+              trackColor={{ false: colors.border, true: colors.primaryBtnBg }}
+              thumbColor={notificationPrefs[pref.key] ? colors.amber : colors.white}
             />
           </View>
         ))}
@@ -117,18 +124,18 @@ export function ParentProfileScreen() {
           style={styles.navRow}
           onPress={() => navigation.navigate('Requests')}
         >
-          <Ionicons name="calendar-outline" size={18} color={PARENT_COLORS.navy} />
+          <Ionicons name="calendar-outline" size={18} color={colors.heading} />
           <Text style={styles.shortcutText}>{t('actionRequests')}</Text>
-          <Ionicons name="chevron-forward" size={18} color={PARENT_COLORS.textMuted} />
+          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
         </TouchableOpacity>
 
         <TouchableOpacity
           style={styles.navRow}
           onPress={() => navigation.navigate('EmergencyContacts')}
         >
-          <Ionicons name="call-outline" size={18} color={PARENT_COLORS.error} />
+          <Ionicons name="call-outline" size={18} color={colors.error} />
           <Text style={styles.shortcutText}>{t('actionEmergency')}</Text>
-          <Ionicons name="chevron-forward" size={18} color={PARENT_COLORS.textMuted} />
+          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
         </TouchableOpacity>
       </View>
 
@@ -147,80 +154,88 @@ export function ParentProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  guardianCard: {
-    backgroundColor: PARENT_COLORS.navy,
-    borderRadius: PARENT_RADIUS.xl,
-    padding: 16,
-    marginBottom: 14,
-  },
-  guardianTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    flexWrap: 'wrap',
-  },
-  avatar: {
-    width: 46,
-    height: 46,
-    borderRadius: 99,
-    backgroundColor: PARENT_COLORS.amber,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: { fontSize: 18, fontWeight: '800', color: PARENT_COLORS.navy },
-  guardianName: { color: PARENT_COLORS.white, fontSize: 17, fontWeight: '800' },
-  guardianSchool: { color: '#CBD5E1', fontSize: 12, marginTop: 2 },
-  contactRow: {
-    marginTop: 12,
-    paddingTop: 10,
-    borderTopWidth: 1,
-    borderTopColor: PARENT_COLORS.navyLight,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  contactLabel: { color: '#E2E8F0', fontSize: 12, fontWeight: '600' },
+const createStyles = (colors: ParentColors) =>
+  StyleSheet.create({
+    guardianCard: {
+      backgroundColor: colors.heroBg,
+      borderWidth: 1,
+      borderColor: colors.heroBorder,
+      borderRadius: PARENT_RADIUS.xl,
+      padding: 16,
+      marginBottom: 14,
+    },
+    guardianTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      flexWrap: 'wrap',
+    },
+    avatar: {
+      width: 46,
+      height: 46,
+      borderRadius: 99,
+      backgroundColor: colors.amber,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    avatarText: { fontSize: 18, fontWeight: '800', color: colors.amberOn },
+    guardianName: { color: colors.heroText, fontSize: 17, fontWeight: '800' },
+    guardianSchool: { color: colors.heroSubText, fontSize: 12, marginTop: 2 },
+    contactRow: {
+      marginTop: 12,
+      paddingTop: 10,
+      borderTopWidth: 1,
+      borderTopColor: colors.heroTileBg,
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    contactLabel: { color: colors.heroSubText, fontSize: 12, fontWeight: '600' },
 
-  card: {
-    backgroundColor: PARENT_COLORS.surface,
-    borderRadius: PARENT_RADIUS.lg,
-    borderWidth: 1,
-    borderColor: PARENT_COLORS.border,
-    padding: 14,
-    marginBottom: 14,
-    gap: 10,
-  },
-  cardTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: PARENT_COLORS.navy,
-  },
-  rowBetween: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  navRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 8,
-    borderTopWidth: 1,
-    borderTopColor: PARENT_COLORS.mutedSurface,
-  },
-  navTitle: { fontSize: 14, fontWeight: '700', color: PARENT_COLORS.text },
-  navSub: { fontSize: 12, color: PARENT_COLORS.textMuted, marginTop: 2 },
-  shortcutText: { flex: 1, fontSize: 14, fontWeight: '700', color: PARENT_COLORS.text },
-  switchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-    paddingVertical: 4,
-  },
-  switchLabel: { flex: 1, fontSize: 13, fontWeight: '600', color: PARENT_COLORS.text },
-  sessionActions: { gap: 10 },
-});
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: PARENT_RADIUS.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 14,
+      marginBottom: 14,
+      gap: 10,
+    },
+    cardTitle: {
+      fontSize: 15,
+      fontWeight: '800',
+      color: colors.heading,
+    },
+    rowBetween: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 10,
+    },
+    dividerTop: {
+      paddingTop: 10,
+      borderTopWidth: 1,
+      borderTopColor: colors.mutedSurface,
+    },
+    navRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingVertical: 8,
+      borderTopWidth: 1,
+      borderTopColor: colors.mutedSurface,
+    },
+    navTitle: { fontSize: 14, fontWeight: '700', color: colors.text },
+    navSub: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
+    shortcutText: { flex: 1, fontSize: 14, fontWeight: '700', color: colors.text },
+    switchRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+      paddingVertical: 4,
+    },
+    switchLabel: { flex: 1, fontSize: 13, fontWeight: '600', color: colors.text },
+    sessionActions: { gap: 10 },
+  });

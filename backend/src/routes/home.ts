@@ -1,7 +1,11 @@
 import { Router, Response } from 'express';
 import { RowDataPacket } from 'mysql2';
+import { HOME_SUBROUTES, HTTP_STATUS, PARENT_API_MESSAGES } from '../constants/api.constants';
+import { USER_ROLES } from '../constants/domain.constants';
 import { pool } from '../db/pool';
 import { AuthenticatedRequest, requireAuth, requireRole } from '../middleware/auth';
+import { getParentHomeData } from '../services/home.service';
+import { sendError, sendSuccess } from '../utils/apiResponse';
 
 export const homeRouter = Router();
 
@@ -186,50 +190,20 @@ homeRouter.get('/attendant', requireRole('attendant'), async (req: Authenticated
   }
 });
 
-homeRouter.get('/parent', requireRole('parent'), async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const parentId = req.user!.userId;
-    const schoolId = req.user!.schoolId;
-
-    const [children] = await pool.query<RowDataPacket[]>(
-      `SELECT s.id, s.full_name AS fullName, s.grade_section AS gradeSection,
-              s.boarding_status AS boardingStatus, s.eta_minutes AS etaMinutes,
-              rs.name AS pickupStopName, rs.scheduled_time AS pickupTime,
-              r.code AS routeCode, r.name AS routeName,
-              v.bus_code AS busCode, v.registration_number AS registrationNumber,
-              v.gps_status AS gpsStatus, v.last_gps_at AS lastGpsAt,
-              t.status AS tripStatus, t.next_stop_name AS nextStopName, t.delay_minutes AS delayMinutes
-       FROM students s
-       JOIN route_stops rs ON rs.id = s.pickup_stop_id
-       JOIN routes r ON r.id = s.route_id
-       LEFT JOIN trips t ON t.route_id = r.id
-       LEFT JOIN vehicles v ON v.id = t.vehicle_id
-       WHERE s.parent_id = ?
-       ORDER BY s.id ASC`,
-      [parentId]
-    );
-
-    const [alerts] = await pool.query<RowDataPacket[]>(
-      `SELECT id, title, message, severity, created_at AS createdAt
-       FROM alerts
-       WHERE school_id = ? AND role_target IN ('parent', 'all')
-       ORDER BY id DESC LIMIT 5`,
-      [schoolId]
-    );
-
-    const [[school]] = await pool.query<RowDataPacket[]>(
-      'SELECT emergency_phone AS emergencyPhone FROM schools WHERE id = ? LIMIT 1',
-      [schoolId]
-    );
-
-    res.json({
-      role: 'parent',
-      children,
-      alerts,
-      emergencyPhone: school?.emergencyPhone || '',
-    });
-  } catch (error) {
-    console.error('Parent home error:', error);
-    res.status(500).json({ message: 'Failed to load parent home' });
+homeRouter.get(
+  HOME_SUBROUTES.PARENT,
+  requireRole(USER_ROLES.PARENT),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const data = await getParentHomeData(req.user!.userId, req.user!.schoolId);
+      sendSuccess(res, data, PARENT_API_MESSAGES.PARENT_HOME_SUCCESS, HTTP_STATUS.OK);
+    } catch (error) {
+      sendError(
+        res,
+        PARENT_API_MESSAGES.PARENT_HOME_FAILED,
+        HTTP_STATUS.INTERNAL_SERVER_ERROR,
+        error
+      );
+    }
   }
-});
+);

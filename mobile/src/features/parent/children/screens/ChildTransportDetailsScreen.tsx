@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import {
@@ -8,11 +8,12 @@ import {
   ParentStatusBadge,
 } from '../../components/ParentPrimitives';
 import { useParent } from '../../store/ParentContext';
-import { PARENT_COLORS, PARENT_RADIUS } from '../../theme/parentTheme';
+import { PARENT_RADIUS, ParentColors } from '../../theme/parentTheme';
 
 export function ChildTransportDetailsScreen() {
   const navigation = useNavigation();
-  const { t, selectedChild } = useParent();
+  const { t, colors, selectedChild } = useParent();
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   if (!selectedChild) {
     return (
@@ -27,7 +28,7 @@ export function ChildTransportDetailsScreen() {
       <ParentHeaderBar title={t('childDetailsTitle')} onBack={() => navigation.goBack()} />
       <ChildSelectorBar />
 
-      {/* Navy Header Card */}
+      {/* Hero Header Card */}
       <View style={styles.navyHeader}>
         <View style={styles.badgeRow}>
           <ParentStatusBadge label={selectedChild.gradeSection} tone="warning" />
@@ -40,41 +41,55 @@ export function ChildTransportDetailsScreen() {
       {/* Card 1: Student & Guardian Scope */}
       <View style={styles.card}>
         <Text style={styles.cardTitle}>{t('studentGuardianCard')}</Text>
-        <DetailRow label="Student" value={selectedChild.fullName} />
-        <DetailRow label="Class / Section" value={selectedChild.gradeSection} />
-        <DetailRow label="Guardian Role" value={selectedChild.guardianScope} />
-        <DetailRow label="Alert Permissions" value="Boarding, Proximity, Delay & SOS" />
+        <DetailRow label="Student" value={selectedChild.fullName} styles={styles} />
+        <DetailRow label="Class / Section" value={selectedChild.gradeSection} styles={styles} />
+        <DetailRow label="Guardian Role" value={selectedChild.guardianScope} styles={styles} />
+        <DetailRow label="Alert Permissions" value="Boarding, Proximity, Delay & SOS" styles={styles} />
       </View>
 
       {/* Card 2: Assigned Route & Bus */}
       <View style={styles.card}>
         <Text style={styles.cardTitle}>{t('routeBusCard')}</Text>
-        <DetailRow label="Route" value={`${selectedChild.routeCode} • ${selectedChild.routeName}`} />
-        <DetailRow label="Bus Number" value={selectedChild.busCode} />
-        <DetailRow label="Registration" value={selectedChild.registrationNumber} />
+        <DetailRow
+          label="Route"
+          value={`${selectedChild.routeCode} • ${selectedChild.routeName}`}
+          styles={styles}
+        />
+        <DetailRow label="Bus Number" value={selectedChild.busCode} styles={styles} />
+        <DetailRow label="Registration" value={selectedChild.registrationNumber} styles={styles} />
         <DetailRow
           label={t('driverLabel')}
           value={`${selectedChild.driverName} (${selectedChild.driverPhoneMasked})`}
+          styles={styles}
         />
         <DetailRow
           label={t('attendantLabel')}
           value={`${selectedChild.attendantName} (${selectedChild.attendantPhoneMasked})`}
+          styles={styles}
         />
       </View>
 
       {/* Card 3: Assigned Stop & Schedule */}
       <View style={styles.card}>
         <Text style={styles.cardTitle}>{t('stopScheduleCard')}</Text>
-        <DetailRow label={t('assignedStop')} value={selectedChild.pickupStopName} />
-        <DetailRow label={t('landmarkLabel')} value={selectedChild.pickupLandmark} />
-        <DetailRow label={t('morningPickup')} value={selectedChild.morningPickupTime} />
-        <DetailRow label={t('afternoonDropoff')} value={selectedChild.afternoonDropTime} />
+        <DetailRow label={t('assignedStop')} value={selectedChild.pickupStopName} styles={styles} />
+        <DetailRow label={t('landmarkLabel')} value={selectedChild.pickupLandmark} styles={styles} />
+        <DetailRow label={t('morningPickup')} value={selectedChild.morningPickupTime} styles={styles} />
+        <DetailRow label={t('afternoonDropoff')} value={selectedChild.afternoonDropTime} styles={styles} />
       </View>
     </ParentScreenContainer>
   );
 }
 
-function DetailRow({ label, value }: { label: string; value: string }) {
+function DetailRow({
+  label,
+  value,
+  styles,
+}: {
+  label: string;
+  value: string;
+  styles: ReturnType<typeof createStyles>;
+}) {
   return (
     <View style={styles.detailRow}>
       <Text style={styles.detailLabel}>{label}</Text>
@@ -83,59 +98,62 @@ function DetailRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-const styles = StyleSheet.create({
-  navyHeader: {
-    backgroundColor: PARENT_COLORS.navy,
-    borderRadius: PARENT_RADIUS.xl,
-    padding: 16,
-    marginBottom: 14,
-  },
-  badgeRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 10,
-  },
-  studentName: {
-    color: PARENT_COLORS.white,
-    fontSize: 21,
-    fontWeight: '800',
-  },
-  schoolName: {
-    color: '#CBD5E1',
-    fontSize: 13,
-    marginTop: 3,
-  },
-  card: {
-    backgroundColor: PARENT_COLORS.surface,
-    borderRadius: PARENT_RADIUS.lg,
-    borderWidth: 1,
-    borderColor: PARENT_COLORS.border,
-    padding: 14,
-    marginBottom: 14,
-    gap: 10,
-  },
-  cardTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: PARENT_COLORS.navy,
-    marginBottom: 2,
-  },
-  detailRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 12,
-    paddingVertical: 3,
-  },
-  detailLabel: {
-    fontSize: 13,
-    color: PARENT_COLORS.textMuted,
-  },
-  detailValue: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '700',
-    color: PARENT_COLORS.text,
-    textAlign: 'right',
-  },
-});
+const createStyles = (colors: ParentColors) =>
+  StyleSheet.create({
+    navyHeader: {
+      backgroundColor: colors.heroBg,
+      borderWidth: 1,
+      borderColor: colors.heroBorder,
+      borderRadius: PARENT_RADIUS.xl,
+      padding: 16,
+      marginBottom: 14,
+    },
+    badgeRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 8,
+      marginBottom: 10,
+    },
+    studentName: {
+      color: colors.heroText,
+      fontSize: 21,
+      fontWeight: '800',
+    },
+    schoolName: {
+      color: colors.heroSubText,
+      fontSize: 13,
+      marginTop: 3,
+    },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: PARENT_RADIUS.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 14,
+      marginBottom: 14,
+      gap: 10,
+    },
+    cardTitle: {
+      fontSize: 15,
+      fontWeight: '800',
+      color: colors.heading,
+      marginBottom: 2,
+    },
+    detailRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      gap: 12,
+      paddingVertical: 3,
+    },
+    detailLabel: {
+      fontSize: 13,
+      color: colors.textMuted,
+    },
+    detailValue: {
+      flex: 1,
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.text,
+      textAlign: 'right',
+    },
+  });

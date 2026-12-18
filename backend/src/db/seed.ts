@@ -66,14 +66,16 @@ export async function seedDatabase(): Promise<void> {
   }
 
   const [bus1Result] = await pool.query(
-    'INSERT INTO vehicles (school_id, bus_code, registration_number, capacity, status, gps_status) VALUES (?, ?, ?, ?, ?, ?)',
-    [schoolId, 'BUS-04', 'TN-09-AB-4410', 42, 'on_road', 'live']
+    `INSERT INTO vehicles (school_id, bus_code, registration_number, capacity, status, gps_status, latitude, longitude, speed_kmph, heading)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [schoolId, 'BUS-04', 'TN-09-AB-4410', 42, 'on_road', 'live', 13.0865, 80.2072, 28, 118]
   );
   const bus1Id = (bus1Result as { insertId: number }).insertId;
 
   const [bus2Result] = await pool.query(
-    'INSERT INTO vehicles (school_id, bus_code, registration_number, capacity, status, gps_status) VALUES (?, ?, ?, ?, ?, ?)',
-    [schoolId, 'BUS-07', 'TN-09-AC-7712', 36, 'on_road', 'stale']
+    `INSERT INTO vehicles (school_id, bus_code, registration_number, capacity, status, gps_status, latitude, longitude, speed_kmph, heading)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [schoolId, 'BUS-07', 'TN-09-AC-7712', 36, 'on_road', 'stale', 13.0812, 80.2395, 18, 95]
   );
   const bus2Id = (bus2Result as { insertId: number }).insertId;
 
@@ -90,18 +92,58 @@ export async function seedDatabase(): Promise<void> {
   const route2Id = (route2Result as { insertId: number }).insertId;
 
   const stops = [
-    { routeId: route1Id, order: 1, name: 'Thirumangalam Metro Stop', time: '07:15 AM' },
-    { routeId: route1Id, order: 2, name: 'Anna Nagar Tower Park', time: '07:25 AM' },
-    { routeId: route1Id, order: 3, name: 'Shanthi Colony Gate', time: '07:35 AM' },
-    { routeId: route1Id, order: 4, name: 'Greenfield Main Campus', time: '07:55 AM' },
-    { routeId: route2Id, order: 1, name: 'Kilpauk Garden Road', time: '07:20 AM' },
+    {
+      routeId: route1Id,
+      order: 1,
+      name: 'Thirumangalam Metro Stop',
+      landmark: 'Near Metro Gate B',
+      lat: 13.0853,
+      lng: 80.2016,
+      time: '07:15 AM',
+    },
+    {
+      routeId: route1Id,
+      order: 2,
+      name: 'Anna Nagar Tower Park',
+      landmark: 'Opposite Main Park Gate',
+      lat: 13.0869,
+      lng: 80.2102,
+      time: '07:25 AM',
+    },
+    {
+      routeId: route1Id,
+      order: 3,
+      name: 'Shanthi Colony Gate',
+      landmark: 'Signal Junction',
+      lat: 13.0836,
+      lng: 80.2179,
+      time: '07:35 AM',
+    },
+    {
+      routeId: route1Id,
+      order: 4,
+      name: 'Greenfield Main Campus',
+      landmark: 'School Gate 2',
+      lat: 13.0815,
+      lng: 80.2264,
+      time: '07:55 AM',
+    },
+    {
+      routeId: route2Id,
+      order: 1,
+      name: 'Kilpauk Garden Road',
+      landmark: 'Near Signal Arch',
+      lat: 13.0812,
+      lng: 80.2395,
+      time: '07:20 AM',
+    },
   ];
 
   const stopIds: number[] = [];
   for (const stop of stops) {
     const [stopRes] = await pool.query(
-      'INSERT INTO route_stops (route_id, stop_order, name, scheduled_time) VALUES (?, ?, ?, ?)',
-      [stop.routeId, stop.order, stop.name, stop.time]
+      'INSERT INTO route_stops (route_id, stop_order, name, landmark, latitude, longitude, scheduled_time) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [stop.routeId, stop.order, stop.name, stop.landmark, stop.lat, stop.lng, stop.time]
     );
     stopIds.push((stopRes as { insertId: number }).insertId);
   }
@@ -180,6 +222,14 @@ export async function seedDatabase(): Promise<void> {
      (?, 'parent', 'Aarav Boarded', 'Aarav Krishnan boarded BUS-04 at Anna Nagar Tower Park.', 'info'),
      (?, 'admin', 'GPS Signal Stale on BUS-07', 'Last GPS ping received 6 minutes ago near Kilpauk.', 'warning')`,
     [schoolId, schoolId, schoolId]
+  );
+
+  await pool.query(
+    `INSERT INTO trip_events (trip_id, event_time, title, description, tone) VALUES
+     (?, '07:10 AM', 'Trip Started', 'BUS-04 departed from depot on Route R-12.', 'info'),
+     (?, '07:16 AM', 'Stop 1 Cleared', 'Thirumangalam Metro Stop pickup completed on schedule.', 'success'),
+     (?, '07:25 AM', 'Approaching Assigned Stop', 'BUS-04 approaching Anna Nagar Tower Park.', 'warning')`,
+    [trip1Id, trip1Id, trip1Id]
   );
 
   console.log('Seed completed! Default password for all demo users: Password@123');
