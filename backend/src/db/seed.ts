@@ -2,12 +2,52 @@ import bcrypt from 'bcryptjs';
 import { pool } from './pool';
 import { initializeDatabase } from './init';
 
+async function ensureDefaultAdmin(schoolId: number): Promise<void> {
+  const adminEmail = (process.env.SEED_ADMIN_EMAIL || 'admin@gmail.com').trim().toLowerCase();
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD || 'yenmin@123';
+  const adminPasswordHash = await bcrypt.hash(adminPassword, 10);
+
+  const [existingRows] = await pool.query(
+    'SELECT id, email, password_hash FROM users WHERE LOWER(email) IN (?, ?) LIMIT 1',
+    [adminEmail, 'admin@schoolbus.edu']
+  );
+
+  if (Array.isArray(existingRows) && existingRows.length > 0) {
+    const existing = existingRows[0] as { id: number; email: string; password_hash: string };
+    const stillUsesInitialPassword = await bcrypt.compare(adminPassword, existing.password_hash);
+
+    if (existing.email.toLowerCase() === 'admin@schoolbus.edu') {
+      await pool.query(
+        'UPDATE users SET email = ?, password_hash = ?, must_change_password = 1, is_active = 1 WHERE id = ?',
+        [adminEmail, adminPasswordHash, existing.id]
+      );
+    } else if (stillUsesInitialPassword) {
+      await pool.query('UPDATE users SET must_change_password = 1, is_active = 1 WHERE id = ?', [
+        existing.id,
+      ]);
+    }
+    return;
+  }
+
+  const [res] = await pool.query(
+    'INSERT INTO users (school_id, full_name, email, phone, password_hash, must_change_password) VALUES (?, ?, ?, ?, ?, 1)',
+    [schoolId, 'School Admin', adminEmail, '9876543210', adminPasswordHash]
+  );
+  const adminId = (res as { insertId: number }).insertId;
+  await pool.query('INSERT INTO user_roles (user_id, role, is_primary) VALUES (?, ?, 1)', [
+    adminId,
+    'admin',
+  ]);
+}
+
 export async function seedDatabase(): Promise<void> {
   await initializeDatabase();
 
   const [existingSchools] = await pool.query('SELECT id FROM schools LIMIT 1');
   if (Array.isArray(existingSchools) && existingSchools.length > 0) {
-    console.log('Database already seeded. Skipping duplicate seed.');
+    const schoolId = (existingSchools[0] as { id: number }).id;
+    await ensureDefaultAdmin(schoolId);
+    console.log('Database already seeded. Ensured initial admin requires first-time password change.');
     return;
   }
 
@@ -18,30 +58,43 @@ export async function seedDatabase(): Promise<void> {
   const schoolId = (schoolResult as { insertId: number }).insertId;
 
   const defaultPasswordHash = await bcrypt.hash('Password@123', 10);
+  const adminEmail = (process.env.SEED_ADMIN_EMAIL || 'admin@gmail.com').trim().toLowerCase();
+  const adminPasswordHash = await bcrypt.hash(
+    process.env.SEED_ADMIN_PASSWORD || 'yenmin@123',
+    10
+  );
 
   const usersToInsert = [
     {
-      fullName: 'Priya Sundaram',
-      email: 'admin@schoolbus.edu',
+      fullName: 'School Admin',
+      email: adminEmail,
       phone: '9876543210',
+      passwordHash: adminPasswordHash,
+      mustChangePassword: 1,
       roles: ['admin'],
     },
     {
       fullName: 'Karthik Raj',
       email: 'driver@schoolbus.edu',
       phone: '9876543211',
+      passwordHash: defaultPasswordHash,
+      mustChangePassword: 0,
       roles: ['driver'],
     },
     {
       fullName: 'Meena Kumari',
       email: 'attendant@schoolbus.edu',
       phone: '9876543212',
+      passwordHash: defaultPasswordHash,
+      mustChangePassword: 0,
       roles: ['attendant'],
     },
     {
       fullName: 'Arvind Krishnan',
       email: 'parent@schoolbus.edu',
       phone: '9876543213',
+      passwordHash: defaultPasswordHash,
+      mustChangePassword: 0,
       roles: ['parent'],
     },
   ];
@@ -50,8 +103,15 @@ export async function seedDatabase(): Promise<void> {
 
   for (const user of usersToInsert) {
     const [result] = await pool.query(
-      'INSERT INTO users (school_id, full_name, email, phone, password_hash) VALUES (?, ?, ?, ?, ?)',
-      [schoolId, user.fullName, user.email, user.phone, defaultPasswordHash]
+      'INSERT INTO users (school_id, full_name, email, phone, password_hash, must_change_password) VALUES (?, ?, ?, ?, ?, ?)',
+      [
+        schoolId,
+        user.fullName,
+        user.email,
+        user.phone,
+        user.passwordHash,
+        user.mustChangePassword,
+      ]
     );
     const userId = (result as { insertId: number }).insertId;
 

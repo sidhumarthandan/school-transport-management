@@ -1,4 +1,4 @@
-import { Router, Response } from 'express';
+import { Injectable } from '@nestjs/common';
 import { RowDataPacket } from 'mysql2';
 import { HOME_SUBROUTES, HTTP_STATUS, PARENT_API_MESSAGES } from '../constants/api.constants';
 import { USER_ROLES } from '../constants/domain.constants';
@@ -6,16 +6,14 @@ import { pool } from '../db/pool';
 import { AuthenticatedRequest, requireAuth, requireRole } from '../middleware/auth';
 import { getParentHomeData } from '../services/home.service';
 import { sendError, sendSuccess } from '../utils/apiResponse';
+import { DatabaseService } from '../database/database.service';
 
-export const homeRouter = Router();
+@Injectable()
+export class HomeService {
+  constructor(private readonly db: DatabaseService) {}
 
-homeRouter.use(requireAuth);
-
-homeRouter.get('/admin', requireRole('admin'), async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const schoolId = req.user!.schoolId;
-
-    const [[tripStats]] = await pool.query<RowDataPacket[]>(
+  async getAdminHome(schoolId: number) {
+    const [tripStats] = await this.db.query<RowDataPacket[]>(
       `SELECT
         SUM(CASE WHEN status IN ('in_progress', 'delayed') THEN 1 ELSE 0 END) AS activeTrips,
         SUM(CASE WHEN status = 'delayed' THEN 1 ELSE 0 END) AS delayedTrips
@@ -23,7 +21,7 @@ homeRouter.get('/admin', requireRole('admin'), async (req: AuthenticatedRequest,
       [schoolId]
     );
 
-    const [[vehicleStats]] = await pool.query<RowDataPacket[]>(
+    const [vehicleStats] = await this.db.query<RowDataPacket[]>(
       `SELECT
         SUM(CASE WHEN status = 'on_road' THEN 1 ELSE 0 END) AS busesOnRoad,
         SUM(CASE WHEN gps_status != 'live' THEN 1 ELSE 0 END) AS gpsIssues
@@ -31,17 +29,17 @@ homeRouter.get('/admin', requireRole('admin'), async (req: AuthenticatedRequest,
       [schoolId]
     );
 
-    const [[requestStats]] = await pool.query<RowDataPacket[]>(
+    const [requestStats] = await this.db.query<RowDataPacket[]>(
       `SELECT COUNT(*) AS pendingRequests FROM transport_requests WHERE school_id = ? AND status = 'pending'`,
       [schoolId]
     );
 
-    const [[incidentStats]] = await pool.query<RowDataPacket[]>(
+    const [incidentStats] = await this.db.query<RowDataPacket[]>(
       `SELECT COUNT(*) AS openIncidents FROM incidents WHERE school_id = ? AND status = 'open'`,
       [schoolId]
     );
 
-    const [fleet] = await pool.query<RowDataPacket[]>(
+    const fleet = await this.db.query<RowDataPacket[]>(
       `SELECT v.id, v.bus_code AS busCode, v.registration_number AS registrationNumber,
               v.status, v.gps_status AS gpsStatus, r.name AS routeName,
               t.status AS tripStatus, t.delay_minutes AS delayMinutes
@@ -53,13 +51,13 @@ homeRouter.get('/admin', requireRole('admin'), async (req: AuthenticatedRequest,
       [schoolId]
     );
 
-    const [incidents] = await pool.query<RowDataPacket[]>(
+    const incidents = await this.db.query<RowDataPacket[]>(
       `SELECT id, severity, title, status, created_at AS createdAt
        FROM incidents WHERE school_id = ? ORDER BY id DESC LIMIT 5`,
       [schoolId]
     );
 
-    res.json({
+    return {
       role: 'admin',
       metrics: {
         activeTrips: Number(tripStats?.activeTrips || 0),
@@ -71,18 +69,11 @@ homeRouter.get('/admin', requireRole('admin'), async (req: AuthenticatedRequest,
       },
       fleet,
       incidents,
-    });
-  } catch (error) {
-    console.error('Admin home error:', error);
-    res.status(500).json({ message: 'Failed to load admin overview' });
+    };
   }
-});
 
-homeRouter.get('/driver', requireRole('driver'), async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const driverId = req.user!.userId;
-
-    const [trips] = await pool.query<RowDataPacket[]>(
+  async getDriverHome(driverId: number) {
+    const trips = await this.db.query<RowDataPacket[]>(
       `SELECT t.id, t.trip_type AS tripType, t.status, t.scheduled_start AS scheduledStart,
               t.next_stop_name AS nextStopName, t.delay_minutes AS delayMinutes,
               t.checklist_done AS checklistDone,
@@ -103,37 +94,29 @@ homeRouter.get('/driver', requireRole('driver'), async (req: AuthenticatedReques
     let passengerCount = 0;
 
     if (activeTrip) {
-      const [stopRows] = await pool.query<RowDataPacket[]>(
+      stops = await this.db.query<RowDataPacket[]>(
         'SELECT id, stop_order AS stopOrder, name, scheduled_time AS scheduledTime FROM route_stops WHERE route_id = ? ORDER BY stop_order ASC',
         [activeTrip.routeId]
       );
-      stops = stopRows;
 
-      const [[countRow]] = await pool.query<RowDataPacket[]>(
+      const [countRow] = await this.db.query<RowDataPacket[]>(
         'SELECT COUNT(*) AS totalStudents FROM students WHERE route_id = ?',
         [activeTrip.routeId]
       );
       passengerCount = Number(countRow?.totalStudents || 0);
     }
 
-    res.json({
+    return {
       role: 'driver',
       activeTrip,
       passengerCount,
       stops,
       allTrips: trips,
-    });
-  } catch (error) {
-    console.error('Driver home error:', error);
-    res.status(500).json({ message: 'Failed to load driver home' });
+    };
   }
-});
 
-homeRouter.get('/attendant', requireRole('attendant'), async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const attendantId = req.user!.userId;
-
-    const [trips] = await pool.query<RowDataPacket[]>(
+  async getAttendantHome(attendantId: number) {
+    const trips = await this.db.query<RowDataPacket[]>(
       `SELECT t.id, t.trip_type AS tripType, t.status, t.scheduled_start AS scheduledStart,
               t.next_stop_name AS nextStopName,
               r.id AS routeId, r.code AS routeCode, r.name AS routeName,
@@ -154,7 +137,7 @@ homeRouter.get('/attendant', requireRole('attendant'), async (req: Authenticated
     let summary = { total: 0, boarded: 0, pending: 0, dropped: 0, absent: 0 };
 
     if (assignedTrip) {
-      const [studentRows] = await pool.query<RowDataPacket[]>(
+      students = await this.db.query<RowDataPacket[]>(
         `SELECT s.id, s.full_name AS fullName, s.grade_section AS gradeSection,
                 s.boarding_status AS boardingStatus, rs.name AS stopName, rs.scheduled_time AS stopTime
          FROM students s
@@ -163,9 +146,8 @@ homeRouter.get('/attendant', requireRole('attendant'), async (req: Authenticated
          ORDER BY rs.stop_order ASC, s.full_name ASC`,
         [assignedTrip.routeId]
       );
-      students = studentRows;
 
-      summary = studentRows.reduce(
+      summary = students.reduce(
         (acc, st) => {
           acc.total += 1;
           if (st.boardingStatus === 'boarded') acc.boarded += 1;
@@ -178,17 +160,13 @@ homeRouter.get('/attendant', requireRole('attendant'), async (req: Authenticated
       );
     }
 
-    res.json({
+    return {
       role: 'attendant',
       assignedTrip,
       summary,
       students,
-    });
-  } catch (error) {
-    console.error('Attendant home error:', error);
-    res.status(500).json({ message: 'Failed to load attendant home' });
+    };
   }
-});
 
 homeRouter.get(
   HOME_SUBROUTES.PARENT,
@@ -207,3 +185,43 @@ homeRouter.get(
     }
   }
 );
+  async getParentHome(parentId: number, schoolId: number) {
+    const children = await this.db.query<RowDataPacket[]>(
+      `SELECT s.id, s.full_name AS fullName, s.grade_section AS gradeSection,
+              s.boarding_status AS boardingStatus, s.eta_minutes AS etaMinutes,
+              rs.name AS pickupStopName, rs.scheduled_time AS pickupTime,
+              r.code AS routeCode, r.name AS routeName,
+              v.bus_code AS busCode, v.registration_number AS registrationNumber,
+              v.gps_status AS gpsStatus, v.last_gps_at AS lastGpsAt,
+              t.status AS tripStatus, t.next_stop_name AS nextStopName, t.delay_minutes AS delayMinutes
+       FROM students s
+       JOIN route_stops rs ON rs.id = s.pickup_stop_id
+       JOIN routes r ON r.id = s.route_id
+       LEFT JOIN trips t ON t.route_id = r.id
+       LEFT JOIN vehicles v ON v.id = t.vehicle_id
+       WHERE s.parent_id = ?
+       ORDER BY s.id ASC`,
+      [parentId]
+    );
+
+    const alerts = await this.db.query<RowDataPacket[]>(
+      `SELECT id, title, message, severity, created_at AS createdAt
+       FROM alerts
+       WHERE school_id = ? AND role_target IN ('parent', 'all')
+       ORDER BY id DESC LIMIT 5`,
+      [schoolId]
+    );
+
+    const [school] = await this.db.query<RowDataPacket[]>(
+      'SELECT emergency_phone AS emergencyPhone FROM schools WHERE id = ? LIMIT 1',
+      [schoolId]
+    );
+
+    return {
+      role: 'parent',
+      children,
+      alerts,
+      emergencyPhone: school?.emergencyPhone || '',
+    };
+  }
+}
