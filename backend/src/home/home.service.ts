@@ -41,18 +41,26 @@ export class HomeService {
 
     const fleet = await this.db.query<RowDataPacket[]>(
       `SELECT v.id, v.bus_code AS busCode, v.registration_number AS registrationNumber,
-              v.status, v.gps_status AS gpsStatus, r.name AS routeName,
-              t.status AS tripStatus, t.delay_minutes AS delayMinutes
+              v.status, v.gps_status AS gpsStatus,
+              r.code AS routeCode, r.name AS routeName,
+              t.status AS tripStatus, t.delay_minutes AS delayMinutes, t.next_stop_name AS nextStopName,
+              drv.full_name AS driverName, drv.phone AS driverPhone,
+              att.full_name AS attendantName, att.phone AS attendantPhone,
+              (SELECT COUNT(*) FROM students s WHERE COALESCE(s.vehicle_id, r.vehicle_id) = v.id) AS studentCount
        FROM vehicles v
-       LEFT JOIN trips t ON t.vehicle_id = v.id
-       LEFT JOIN routes r ON r.id = t.route_id
+       LEFT JOIN routes r ON r.vehicle_id = v.id
+       LEFT JOIN trips t ON t.id = (
+         SELECT t2.id FROM trips t2 WHERE t2.vehicle_id = v.id ORDER BY t2.id DESC LIMIT 1
+       )
+       LEFT JOIN users drv ON drv.id = t.driver_id
+       LEFT JOIN users att ON att.id = t.attendant_id
        WHERE v.school_id = ?
-       ORDER BY v.id ASC`,
+       ORDER BY v.bus_code ASC, v.id ASC`,
       [schoolId]
     );
 
     const incidents = await this.db.query<RowDataPacket[]>(
-      `SELECT id, severity, title, status, created_at AS createdAt
+      `SELECT id, severity, bus_code AS busCode, title, status, created_at AS createdAt
        FROM incidents WHERE school_id = ? ORDER BY id DESC LIMIT 5`,
       [schoolId]
     );
@@ -125,7 +133,7 @@ export class HomeService {
        FROM trips t
        JOIN routes r ON r.id = t.route_id
        JOIN vehicles v ON v.id = t.vehicle_id
-       JOIN users drv ON drv.id = t.driver_id
+       LEFT JOIN users drv ON drv.id = t.driver_id
        WHERE t.attendant_id = ?
        ORDER BY FIELD(t.status, 'in_progress', 'delayed', 'scheduled', 'completed'), t.id ASC
        LIMIT 1`,
@@ -186,6 +194,13 @@ homeRouter.get(
   }
 );
   async getParentHome(parentId: number, schoolId: number) {
+    const [parentUser] = await this.db.query<RowDataPacket[]>(
+      'SELECT email, phone FROM users WHERE id = ? LIMIT 1',
+      [parentId]
+    );
+    const parentEmail = parentUser?.email || '';
+    const parentPhone = parentUser?.phone || '';
+
     const children = await this.db.query<RowDataPacket[]>(
       `SELECT s.id, s.full_name AS fullName, s.grade_section AS gradeSection,
               s.boarding_status AS boardingStatus, s.eta_minutes AS etaMinutes,
@@ -198,10 +213,15 @@ homeRouter.get(
        JOIN route_stops rs ON rs.id = s.pickup_stop_id
        JOIN routes r ON r.id = s.route_id
        LEFT JOIN trips t ON t.route_id = r.id
-       LEFT JOIN vehicles v ON v.id = t.vehicle_id
-       WHERE s.parent_id = ?
+       LEFT JOIN vehicles v ON v.id = COALESCE(s.vehicle_id, t.vehicle_id)
+       WHERE s.school_id = ?
+         AND (
+           s.parent_id = ?
+           OR (? != '' AND LOWER(s.parent_email) = LOWER(?))
+           OR (? != '' AND s.parent_phone = ?)
+         )
        ORDER BY s.id ASC`,
-      [parentId]
+      [schoolId, parentId, parentEmail, parentEmail, parentPhone, parentPhone]
     );
 
     const alerts = await this.db.query<RowDataPacket[]>(
