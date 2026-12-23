@@ -118,6 +118,15 @@ export const PARENT_TRANSLATIONS = {
     prefOfflineMorning: 'Offline scheduled-time morning reminder',
     shortcutsTitle: 'Shortcuts & Support',
     signOut: 'Sign Out',
+
+    // Empty States
+    noChildrenTitle: 'No Students Linked Yet',
+    noChildrenBody:
+      'Your parent account is active, but no student has been linked to your email or phone yet. Ask your school transport admin to add your child under Students.',
+    noTrackingTitle: 'No Active Bus Assignment',
+    noTrackingBody:
+      'Live bus tracking and route stops will appear here once a student linked to your account is assigned to a bus route.',
+    refreshCta: 'Refresh',
   },
   ta: {
     tabHome: 'முகப்பு',
@@ -226,6 +235,14 @@ export const PARENT_TRANSLATIONS = {
     prefOfflineMorning: 'ஆஃப்லைன் காலை நேர நினைவூட்டல்',
     shortcutsTitle: 'குறுக்குவழிகள் & உதவி',
     signOut: 'வெளியேறு',
+
+    noChildrenTitle: 'மாணவர் எவரும் இணைக்கப்படவில்லை',
+    noChildrenBody:
+      'உங்கள் பெற்றோர் கணக்கு செயலில் உள்ளது, ஆனால் உங்கள் மின்னஞ்சல் அல்லது தொலைபேசி எண்ணுடன் எந்த மாணவரும் இன்னும் இணைக்கப்படவில்லை. உங்கள் பள்ளி போக்குவரத்து நிர்வாகியை தொடர்பு கொள்ளவும்.',
+    noTrackingTitle: 'செயலில் உள்ள பேருந்து ஒதுக்கீடு இல்லை',
+    noTrackingBody:
+      'உங்கள் கணக்குடன் இணைக்கப்பட்ட மாணவருக்கு பேருந்து வழித்தடம் ஒதுக்கப்பட்டவுடன் நேரடி கண்காணிப்பு இங்கே தோன்றும்.',
+    refreshCta: 'புதுப்பி',
   },
 } as const;
 

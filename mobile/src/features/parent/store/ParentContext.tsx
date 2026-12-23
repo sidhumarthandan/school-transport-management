@@ -39,6 +39,56 @@ import {
 
 const THEME_STORAGE_KEY = 'school_transport_parent_theme';
 
+function syncStopsState(
+  stops: ParentChildItem['stops'],
+  nextStopName: string | null | undefined,
+  tripStatus: string | null | undefined,
+  arrivedStop?: { stopName: string; actualTime: string }
+): ParentChildItem['stops'] {
+  if (stops.length === 0) return stops;
+
+  if (tripStatus === 'completed') {
+    return stops.map((s) => ({
+      ...s,
+      state: 'completed' as const,
+      ...(arrivedStop && s.name.toLowerCase() === arrivedStop.stopName.toLowerCase()
+        ? { actualTime: arrivedStop.actualTime }
+        : { actualTime: s.actualTime || s.scheduledTime }),
+    }));
+  }
+
+  const targetName = nextStopName?.toLowerCase();
+  const targetIdx = targetName
+    ? stops.findIndex((s) => s.name.toLowerCase() === targetName)
+    : -1;
+
+  if (targetIdx < 0 && !arrivedStop) {
+    return stops;
+  }
+
+  return stops.map((s, idx) => {
+    const isJustArrived =
+      arrivedStop && s.name.toLowerCase() === arrivedStop.stopName.toLowerCase();
+
+    let nextState = s.state;
+    if (targetIdx >= 0) {
+      nextState = idx < targetIdx ? 'completed' : idx === targetIdx ? 'current' : 'upcoming';
+    } else if (isJustArrived) {
+      nextState = 'completed';
+    }
+
+    return {
+      ...s,
+      state: nextState,
+      ...(isJustArrived
+        ? { actualTime: arrivedStop.actualTime }
+        : nextState === 'completed' && !s.actualTime
+          ? { actualTime: s.scheduledTime }
+          : {}),
+    };
+  });
+}
+
 interface LeaveInput {
   childId: number;
   tripsAffected: TripsAffected;
@@ -254,6 +304,9 @@ export function ParentProvider({ children }: { children: React.ReactNode }) {
             if (loc.tripId !== null && child.tripId !== null && child.tripId !== loc.tripId) {
               return child;
             }
+            const nextStopName =
+              loc.nextStopName !== undefined ? loc.nextStopName : child.nextStopName;
+            const nextTripStatus = loc.tripStatus || child.tripStatus;
             return {
               ...child,
               gpsStatus: loc.gpsStatus,
@@ -266,6 +319,9 @@ export function ParentProvider({ children }: { children: React.ReactNode }) {
               },
               etaMinutes: loc.etaMinutes,
               progressPercent: loc.progressPercent,
+              tripStatus: nextTripStatus,
+              nextStopName: nextStopName || child.nextStopName,
+              stops: syncStopsState(child.stops, nextStopName, nextTripStatus),
             };
           })
         );
@@ -276,22 +332,20 @@ export function ParentProvider({ children }: { children: React.ReactNode }) {
             if (arrived.tripId !== null && child.tripId !== null && child.tripId !== arrived.tripId) {
               return child;
             }
-            const nextStops = child.stops.map((s) => {
-              if (s.name.toLowerCase() === arrived.stopName.toLowerCase()) {
-                return { ...s, state: 'completed' as const, actualTime: arrived.actualTime };
-              }
-              if (
-                arrived.nextStopName &&
-                s.name.toLowerCase() === arrived.nextStopName.toLowerCase()
-              ) {
-                return { ...s, state: 'current' as const };
-              }
-              return s;
-            });
+            const nextTripStatus = arrived.nextStopName === null ? 'completed' : child.tripStatus;
+            const nextStops = syncStopsState(
+              child.stops,
+              arrived.nextStopName,
+              nextTripStatus,
+              { stopName: arrived.stopName, actualTime: arrived.actualTime }
+            );
 
             return {
               ...child,
-              nextStopName: arrived.nextStopName || child.nextStopName,
+              tripStatus: nextTripStatus,
+              nextStopName: arrived.nextStopName || arrived.stopName,
+              progressPercent:
+                arrived.nextStopName === null ? 100 : child.progressPercent,
               stops: nextStops,
               tripEvents: [
                 ...child.tripEvents,
@@ -317,6 +371,8 @@ export function ParentProvider({ children }: { children: React.ReactNode }) {
               ...child,
               tripStatus: statusEv.status,
               delayMinutes: statusEv.delayMinutes,
+              progressPercent: statusEv.status === 'completed' ? 100 : child.progressPercent,
+              stops: syncStopsState(child.stops, child.nextStopName, statusEv.status),
             };
           })
         );

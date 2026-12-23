@@ -8,6 +8,7 @@ import {
   ChildSelectorBar,
   FreshnessBanner,
   ParentButton,
+  ParentEmptyState,
   ParentHeaderBar,
   ParentScreenContainer,
   ParentStatusBadge,
@@ -55,6 +56,13 @@ export function LiveTrackingScreen() {
     return (
       <ParentScreenContainer refreshing={trackingRefreshing} onRefresh={handleRefresh}>
         <ParentHeaderBar title={t('liveTrackingTitle')} />
+        <ParentEmptyState
+          icon="bus-outline"
+          title={t('noTrackingTitle')}
+          body={t('noTrackingBody')}
+          actionLabel={t('refreshCta')}
+          onAction={handleRefresh}
+        />
       </ParentScreenContainer>
     );
   }

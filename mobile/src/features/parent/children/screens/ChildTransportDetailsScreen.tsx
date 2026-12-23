@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import {
   ChildSelectorBar,
+  ParentEmptyState,
   ParentHeaderBar,
   ParentScreenContainer,
   ParentStatusBadge,
@@ -19,6 +20,11 @@ export function ChildTransportDetailsScreen() {
     return (
       <ParentScreenContainer>
         <ParentHeaderBar title={t('childDetailsTitle')} onBack={() => navigation.goBack()} />
+        <ParentEmptyState
+          icon="school-outline"
+          title={t('noChildrenTitle')}
+          body={t('noChildrenBody')}
+        />
       </ParentScreenContainer>
     );
   }

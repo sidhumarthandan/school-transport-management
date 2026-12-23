@@ -235,6 +235,38 @@ export function ParentStatusBadge({
   );
 }
 
+export function ParentEmptyState({
+  icon = 'bus-outline',
+  title,
+  body,
+  actionLabel,
+  onAction,
+}: {
+  icon?: keyof typeof Ionicons.glyphMap;
+  title: string;
+  body: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}) {
+  const { colors } = useParent();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
+  return (
+    <View style={styles.emptyCard}>
+      <View style={styles.emptyIconWrap}>
+        <Ionicons name={icon} size={28} color={colors.amberDark} />
+      </View>
+      <Text style={styles.emptyTitle}>{title}</Text>
+      <Text style={styles.emptyBody}>{body}</Text>
+      {actionLabel && onAction ? (
+        <View style={styles.emptyAction}>
+          <ParentButton title={actionLabel} icon="refresh-outline" variant="outline" onPress={onAction} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 export function LanguageToggle() {
   const { language, setLanguage, colors } = useParent();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -679,4 +711,43 @@ const createStyles = (colors: ParentColors) =>
     previewPillActive: { backgroundColor: colors.primaryBtnBg },
     previewPillText: { fontSize: 11, fontWeight: '700', color: colors.textSecondary },
     previewPillTextActive: { color: colors.primaryBtnText },
+
+    emptyCard: {
+      backgroundColor: colors.surface,
+      borderRadius: PARENT_RADIUS.xl,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: 24,
+      alignItems: 'center',
+      gap: 10,
+      marginTop: 8,
+      marginBottom: 14,
+    },
+    emptyIconWrap: {
+      width: 56,
+      height: 56,
+      borderRadius: 18,
+      backgroundColor: colors.amberBg,
+      borderWidth: 1,
+      borderColor: colors.amberBorder,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 4,
+    },
+    emptyTitle: {
+      fontSize: 17,
+      fontWeight: '800',
+      color: colors.heading,
+      textAlign: 'center',
+    },
+    emptyBody: {
+      fontSize: 13,
+      lineHeight: 20,
+      color: colors.textSecondary,
+      textAlign: 'center',
+    },
+    emptyAction: {
+      width: '100%',
+      marginTop: 6,
+    },
   });

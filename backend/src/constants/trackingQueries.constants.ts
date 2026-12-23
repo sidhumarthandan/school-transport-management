@@ -147,8 +147,27 @@ export const TRACKING_QUERIES = {
     WHERE id = ?
   `,
 
+  UPDATE_TRIP_STATUS_AND_NEXT_STOP: `
+    UPDATE trips
+    SET status = ?, next_stop_name = ?
+    WHERE id = ?
+  `,
+
+  UPDATE_STOP_COORDINATES: `
+    UPDATE route_stops
+    SET latitude = ?, longitude = ?
+    WHERE id = ?
+  `,
+
   INSERT_TRIP_EVENT: `
     INSERT INTO trip_events (trip_id, event_time, title, description, tone)
     VALUES (?, ?, ?, ?, ?)
+  `,
+
+  DEFAULT_SIMULATION_TRIP: `
+    SELECT id
+    FROM trips
+    ORDER BY FIELD(status, ?, ?, ?, ?), id DESC
+    LIMIT 1
   `,
 } as const;

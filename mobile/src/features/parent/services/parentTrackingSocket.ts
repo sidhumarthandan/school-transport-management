@@ -12,6 +12,8 @@ export interface WsBusLocationEvent {
   heading: number;
   etaMinutes: number;
   progressPercent: number;
+  nextStopName?: string | null;
+  tripStatus?: string | null;
   gpsStatus: ConnectivityMode;
   timestamp: string;
 }

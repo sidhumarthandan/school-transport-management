@@ -10,6 +10,7 @@ import {
   TRACKING_CONFIG,
   TRIP_DIRECTION_LABELS,
   TRIP_PRIORITY_ORDER,
+  TRIP_STATUSES,
 } from '../constants/domain.constants';
 import { PARENT_HOME_QUERIES } from '../constants/homeQueries.constants';
 import { TRACKING_QUERIES } from '../constants/trackingQueries.constants';
@@ -82,6 +83,8 @@ export interface TrackingBroadcastPayload {
     heading: number;
     etaMinutes: number;
     progressPercent: number;
+    nextStopName: string | null;
+    tripStatus: string | null;
     gpsStatus: string;
     timestamp: string;
   };
@@ -93,6 +96,13 @@ export interface TrackingBroadcastPayload {
     nextStopId: number | null;
     nextStopName: string | null;
   };
+}
+
+export interface SimulationWaypoint {
+  latitude: number;
+  longitude: number;
+  speedKmph: number;
+  heading: number;
 }
 
 @Injectable()
@@ -181,6 +191,7 @@ export class TrackingService {
     return {
       childId: snapshot.childId,
       tripId: snapshot.tripId,
+      tripStatus: snapshot.tripStatus,
       busCode: snapshot.busCode,
       registrationNumber: snapshot.registrationNumber,
       gpsStatus: resolveGpsStatus(snapshot.gpsStatus, snapshot.lastGpsAt),
@@ -274,6 +285,14 @@ export class TrackingService {
     };
   }
 
+  async findDefaultSimulationTripId(): Promise<number | null> {
+    const rows = await this.db.query<RowDataPacket[]>(
+      TRACKING_QUERIES.DEFAULT_SIMULATION_TRIP,
+      [...TRIP_PRIORITY_ORDER]
+    );
+    return rows[0]?.id ? Number(rows[0].id) : null;
+  }
+
   async resetTripToFirstStop(tripId: number): Promise<void> {
     const tripRows = await this.db.query<RowDataPacket[]>(
       TRACKING_QUERIES.TRIP_WITH_VEHICLE_AND_STOPS,
@@ -287,8 +306,86 @@ export class TrackingService {
       [trip.routeId]
     );
     if (stops[0]?.name) {
-      await this.db.execute(TRACKING_QUERIES.UPDATE_TRIP_NEXT_STOP, [stops[0].name, tripId]);
+      await this.db.execute(TRACKING_QUERIES.UPDATE_TRIP_STATUS_AND_NEXT_STOP, [
+        TRIP_STATUSES.IN_PROGRESS,
+        stops[0].name,
+        tripId,
+      ]);
     }
+  }
+
+  async prepareTripSimulation(tripId: number): Promise<SimulationWaypoint[]> {
+    const tripRows = await this.db.query<RowDataPacket[]>(
+      TRACKING_QUERIES.TRIP_WITH_VEHICLE_AND_STOPS,
+      [tripId]
+    );
+    const trip = tripRows[0];
+    if (!trip) return [];
+
+    const stops = (await this.db.query<RowDataPacket[]>(
+      TRACKING_QUERIES.ROUTE_STOPS_WITH_COORDS,
+      [trip.routeId]
+    )) as RouteStopRecord[];
+    if (stops.length === 0) return [];
+
+    await this.db.execute(TRACKING_QUERIES.UPDATE_TRIP_STATUS_AND_NEXT_STOP, [
+      TRIP_STATUSES.IN_PROGRESS,
+      stops[0].name,
+      tripId,
+    ]);
+
+    const baseLat = 13.0853;
+    const baseLng = 80.2016;
+    const latStep = 0.0032;
+    const lngStep = 0.0044;
+
+    const stopCoords: { latitude: number; longitude: number }[] = [];
+    for (let i = 0; i < stops.length; i += 1) {
+      const stop = stops[i];
+      const hasCoords =
+        stop.latitude !== null &&
+        stop.latitude !== undefined &&
+        stop.longitude !== null &&
+        stop.longitude !== undefined;
+
+      const lat = hasCoords ? Number(stop.latitude) : Number((baseLat + i * latStep).toFixed(6));
+      const lng = hasCoords ? Number(stop.longitude) : Number((baseLng + i * lngStep).toFixed(6));
+
+      if (!hasCoords) {
+        await this.db.execute(TRACKING_QUERIES.UPDATE_STOP_COORDINATES, [lat, lng, stop.id]);
+      }
+      stopCoords.push({ latitude: lat, longitude: lng });
+    }
+
+    const waypoints: SimulationWaypoint[] = [];
+    const first = stopCoords[0];
+    waypoints.push({
+      latitude: Number((first.latitude - 0.0022).toFixed(6)),
+      longitude: Number((first.longitude - 0.0028).toFixed(6)),
+      speedKmph: 24,
+      heading: 75,
+    });
+
+    for (let i = 0; i < stopCoords.length; i += 1) {
+      const curr = stopCoords[i];
+      if (i > 0) {
+        const prev = stopCoords[i - 1];
+        waypoints.push({
+          latitude: Number(((prev.latitude + curr.latitude) / 2).toFixed(6)),
+          longitude: Number(((prev.longitude + curr.longitude) / 2).toFixed(6)),
+          speedKmph: 28,
+          heading: 92,
+        });
+      }
+      waypoints.push({
+        latitude: curr.latitude,
+        longitude: curr.longitude,
+        speedKmph: i === stopCoords.length - 1 ? 14 : 20,
+        heading: 95,
+      });
+    }
+
+    return waypoints;
   }
 
   async processBusLocationUpdate(
@@ -320,6 +417,7 @@ export class TrackingService {
     const stops = stopRows as RouteStopRecord[];
 
     let effectiveNextStopName: string | null = trip.nextStopName;
+    let effectiveTripStatus: string = trip.tripStatus;
     let stopArrivedPayload: TrackingBroadcastPayload['stopArrived'];
 
     const currentIdx = stops.findIndex(
@@ -328,6 +426,7 @@ export class TrackingService {
     const activeStop = currentIdx >= 0 ? stops[currentIdx] : stops[0];
 
     if (
+      trip.tripStatus !== TRIP_STATUSES.COMPLETED &&
       activeStop &&
       activeStop.latitude !== null &&
       activeStop.latitude !== undefined &&
@@ -343,12 +442,19 @@ export class TrackingService {
 
       if (distance <= TRACKING_CONFIG.STOP_ARRIVAL_RADIUS_METERS) {
         const nextStop = currentIdx >= 0 ? stops[currentIdx + 1] : stops[1];
-        const nextStopName = nextStop ? nextStop.name : activeStop.name;
+        const nextStopName = nextStop ? nextStop.name : null;
         effectiveNextStopName = nextStopName;
 
         if (nextStop) {
           await this.db.execute(TRACKING_QUERIES.UPDATE_TRIP_NEXT_STOP, [
-            nextStopName,
+            nextStop.name,
+            trip.tripId || input.tripId,
+          ]);
+        } else {
+          effectiveTripStatus = TRIP_STATUSES.COMPLETED;
+          await this.db.execute(TRACKING_QUERIES.UPDATE_TRIP_STATUS_AND_NEXT_STOP, [
+            TRIP_STATUSES.COMPLETED,
+            activeStop.name,
             trip.tripId || input.tripId,
           ]);
         }
@@ -371,7 +477,7 @@ export class TrackingService {
           stopName: activeStop.name,
           actualTime: nowLabel,
           nextStopId: nextStop?.id ?? null,
-          nextStopName: nextStop?.name ?? null,
+          nextStopName,
         };
       }
     }
@@ -380,11 +486,12 @@ export class TrackingService {
       stops,
       activeStop?.id ?? 0,
       effectiveNextStopName,
-      trip.tripStatus
+      effectiveTripStatus
     );
 
     let etaMinutes = 0;
     if (
+      effectiveTripStatus !== TRIP_STATUSES.COMPLETED &&
       activeStop &&
       activeStop.latitude !== null &&
       activeStop.latitude !== undefined &&
@@ -411,6 +518,8 @@ export class TrackingService {
         heading,
         etaMinutes,
         progressPercent,
+        nextStopName: effectiveNextStopName,
+        tripStatus: effectiveTripStatus,
         gpsStatus: GPS_STATUSES.LIVE,
         timestamp: new Date().toISOString(),
       },

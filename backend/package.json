@@ -14,7 +14,7 @@
     "typecheck": "tsc --noEmit",
     "db:init": "tsx src/db/init.ts",
     "db:seed": "tsx src/db/seed.ts",
-    "simulate:trip": "tsx src/scripts/simulateTrip.ts"
+    "simulate:trip": "npm run build && node dist/scripts/simulateTrip.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.7.2",

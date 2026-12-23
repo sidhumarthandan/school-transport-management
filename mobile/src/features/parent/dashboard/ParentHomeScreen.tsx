@@ -9,6 +9,7 @@ import {
   FreshnessBanner,
   LanguageToggle,
   ParentButton,
+  ParentEmptyState,
   ParentScreenContainer,
   ParentStatusBadge,
   ThemeToggle,
@@ -242,7 +243,28 @@ export function ParentHomeScreen() {
             </TouchableOpacity>
           </View>
         </>
-      ) : null}
+      ) : (
+        <>
+          <ParentEmptyState
+            icon="school-outline"
+            title={t('noChildrenTitle')}
+            body={t('noChildrenBody')}
+            actionLabel={t('refreshCta')}
+            onAction={refresh}
+          />
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => navigation.navigate('EmergencyContacts')}
+            style={[styles.quickCard, { width: '100%' }]}
+          >
+            <View style={[styles.quickIcon, { backgroundColor: colors.errorBg }]}>
+              <Ionicons name="call-outline" size={22} color={colors.error} />
+            </View>
+            <Text style={styles.quickTitle}>{t('actionEmergency')}</Text>
+            <Text style={styles.quickSub}>{t('actionEmergencySub')}</Text>
+          </TouchableOpacity>
+        </>
+      )}
     </ParentScreenContainer>
   );
 }
