@@ -6,10 +6,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import bcrypt from 'bcryptjs';
-import crypto from 'crypto';
 import { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { z } from 'zod';
 import { AuthTokenPayload, UserRole } from '../common/types/auth.types';
+import { generateTemporaryPassword } from '../common/utils/password';
 import { parseZod } from '../common/utils/zod';
 import { DatabaseService } from '../database/database.service';
 import { MailService } from '../mail/mail.service';
@@ -89,32 +89,6 @@ export class AdminService {
     return target;
   }
 
-  private generateTemporaryPassword(): string {
-    const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-    const lower = 'abcdefghijkmnopqrstuvwxyz';
-    const digits = '23456789';
-    const special = '@#$%';
-    const all = upper + lower + digits + special;
-
-    const chars = [
-      upper[crypto.randomInt(upper.length)],
-      lower[crypto.randomInt(lower.length)],
-      digits[crypto.randomInt(digits.length)],
-      special[crypto.randomInt(special.length)],
-    ];
-
-    for (let i = chars.length; i < 10; i += 1) {
-      chars.push(all[crypto.randomInt(all.length)]);
-    }
-
-    for (let i = chars.length - 1; i > 0; i -= 1) {
-      const j = crypto.randomInt(i + 1);
-      [chars[i], chars[j]] = [chars[j], chars[i]];
-    }
-
-    return chars.join('');
-  }
-
   async listUsers(schoolId: number) {
     const rows = await this.db.query<RowDataPacket[]>(
       `SELECT u.id, u.full_name AS fullName, u.email, u.phone, u.role,
@@ -186,7 +160,7 @@ export class AdminService {
         throw new ConflictException('A user with this phone number already exists.');
       }
 
-      temporaryPassword = this.generateTemporaryPassword();
+      temporaryPassword = generateTemporaryPassword();
       const passwordHash = await bcrypt.hash(temporaryPassword, 10);
 
       const [userRes] = await conn.query<ResultSetHeader>(
@@ -340,7 +314,7 @@ export class AdminService {
       throw new ForbiddenException('Only the Super Admin can reset Admin temporary passwords.');
     }
 
-    const temporaryPassword = this.generateTemporaryPassword();
+    const temporaryPassword = generateTemporaryPassword();
     const passwordHash = await bcrypt.hash(temporaryPassword, 10);
 
     await this.db.execute(

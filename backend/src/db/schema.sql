@@ -50,9 +50,11 @@ CREATE TABLE IF NOT EXISTS vehicles (
 CREATE TABLE IF NOT EXISTS routes (
   id INT AUTO_INCREMENT PRIMARY KEY,
   school_id INT NOT NULL,
+  vehicle_id INT NULL,
   code VARCHAR(32) NOT NULL,
   name VARCHAR(160) NOT NULL,
-  CONSTRAINT fk_routes_school FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE
+  CONSTRAINT fk_routes_school FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE,
+  CONSTRAINT fk_routes_vehicle FOREIGN KEY (vehicle_id) REFERENCES vehicles(id) ON DELETE SET NULL
 );
 
 CREATE TABLE IF NOT EXISTS route_stops (
@@ -69,7 +71,7 @@ CREATE TABLE IF NOT EXISTS trips (
   school_id INT NOT NULL,
   route_id INT NOT NULL,
   vehicle_id INT NOT NULL,
-  driver_id INT NOT NULL,
+  driver_id INT NULL,
   attendant_id INT NULL,
   trip_type ENUM('morning_pickup', 'afternoon_drop') NOT NULL DEFAULT 'morning_pickup',
   status ENUM('scheduled', 'in_progress', 'delayed', 'completed') NOT NULL DEFAULT 'scheduled',
@@ -80,22 +82,30 @@ CREATE TABLE IF NOT EXISTS trips (
   CONSTRAINT fk_trips_school FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE,
   CONSTRAINT fk_trips_route FOREIGN KEY (route_id) REFERENCES routes(id) ON DELETE CASCADE,
   CONSTRAINT fk_trips_vehicle FOREIGN KEY (vehicle_id) REFERENCES vehicles(id) ON DELETE CASCADE,
-  CONSTRAINT fk_trips_driver FOREIGN KEY (driver_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_trips_driver FOREIGN KEY (driver_id) REFERENCES users(id) ON DELETE SET NULL,
   CONSTRAINT fk_trips_attendant FOREIGN KEY (attendant_id) REFERENCES users(id) ON DELETE SET NULL
 );
 
 CREATE TABLE IF NOT EXISTS students (
   id INT AUTO_INCREMENT PRIMARY KEY,
   school_id INT NOT NULL,
-  parent_id INT NOT NULL,
+  vehicle_id INT NULL,
+  parent_id INT NULL,
+  parent_name VARCHAR(120) NOT NULL DEFAULT '',
+  parent_phone VARCHAR(30) NOT NULL DEFAULT '',
+  parent_email VARCHAR(160) NULL,
   full_name VARCHAR(120) NOT NULL,
   grade_section VARCHAR(40) NOT NULL,
   route_id INT NOT NULL,
   pickup_stop_id INT NOT NULL,
   boarding_status ENUM('pending', 'boarded', 'dropped', 'absent') NOT NULL DEFAULT 'pending',
   eta_minutes INT NOT NULL DEFAULT 8,
+  boarded_at DATETIME NULL,
+  dropped_at DATETIME NULL,
+  absent_reason VARCHAR(255) NULL,
   CONSTRAINT fk_students_school FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE,
-  CONSTRAINT fk_students_parent FOREIGN KEY (parent_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_students_vehicle FOREIGN KEY (vehicle_id) REFERENCES vehicles(id) ON DELETE SET NULL,
+  CONSTRAINT fk_students_parent FOREIGN KEY (parent_id) REFERENCES users(id) ON DELETE SET NULL,
   CONSTRAINT fk_students_route FOREIGN KEY (route_id) REFERENCES routes(id) ON DELETE CASCADE,
   CONSTRAINT fk_students_stop FOREIGN KEY (pickup_stop_id) REFERENCES route_stops(id) ON DELETE CASCADE
 );
@@ -119,9 +129,11 @@ CREATE TABLE IF NOT EXISTS incidents (
   id INT AUTO_INCREMENT PRIMARY KEY,
   school_id INT NOT NULL,
   trip_id INT NULL,
+  bus_code VARCHAR(32) NULL,
   reported_by INT NOT NULL,
   severity ENUM('sos', 'high', 'medium') NOT NULL DEFAULT 'medium',
   title VARCHAR(180) NOT NULL,
+  description VARCHAR(500) NULL,
   status ENUM('open', 'resolved') NOT NULL DEFAULT 'open',
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_incidents_school FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE,
@@ -138,4 +150,17 @@ CREATE TABLE IF NOT EXISTS alerts (
   severity ENUM('info', 'warning', 'critical') NOT NULL DEFAULT 'info',
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_alerts_school FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS driver_profiles (
+  user_id INT PRIMARY KEY,
+  school_id INT NOT NULL,
+  license_number VARCHAR(60) NULL,
+  license_expiry DATE NULL,
+  badge_number VARCHAR(40) NULL,
+  emergency_contact VARCHAR(30) NULL,
+  notes VARCHAR(255) NULL,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_driver_profiles_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_driver_profiles_school FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE
 );
