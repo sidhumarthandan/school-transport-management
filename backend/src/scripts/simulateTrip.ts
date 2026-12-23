@@ -1,12 +1,8 @@
-import dotenv from 'dotenv';
-import path from 'path';
-import { RowDataPacket } from 'mysql2';
-import { TRACKING_QUERIES } from '../constants/trackingQueries.constants';
+import 'reflect-metadata';
+import { NestFactory } from '@nestjs/core';
+import { AppModule } from '../app.module';
 import { initializeDatabase } from '../db/init';
-import { processBusLocationUpdate } from '../services/tracking.service';
-import { pool } from '../db/pool';
-
-dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+import { TrackingService } from '../modules/tracking/tracking.service';
 
 const DEFAULT_TRIP_ID = 1;
 const TICK_INTERVAL_MS = 2500;
@@ -21,56 +17,51 @@ const SIMULATED_ROUTE_POINTS = [
   { latitude: 13.0815, longitude: 80.2264, speedKmph: 18, heading: 100 },
 ];
 
-async function resetTripToFirstStop(tripId: number): Promise<void> {
-  const [tripRows] = await pool.query<RowDataPacket[]>(
-    TRACKING_QUERIES.TRIP_WITH_VEHICLE_AND_STOPS,
-    [tripId]
-  );
-  const trip = tripRows[0];
-  if (!trip) return;
-
-  const [stops] = await pool.query<RowDataPacket[]>(
-    TRACKING_QUERIES.ROUTE_STOPS_WITH_COORDS,
-    [trip.routeId]
-  );
-  if (stops[0]?.name) {
-    await pool.query(TRACKING_QUERIES.UPDATE_TRIP_NEXT_STOP, [stops[0].name, tripId]);
-  }
-}
-
 async function runTripSimulation(): Promise<void> {
   await initializeDatabase();
-  const tripId = Number(process.argv[2] || DEFAULT_TRIP_ID);
-  await resetTripToFirstStop(tripId);
-  console.log(`Starting dev GPS simulation for tripId=${tripId} (interval ${TICK_INTERVAL_MS}ms)...`);
+  const app = await NestFactory.createApplicationContext(AppModule, {
+    logger: ['error', 'warn'],
+  });
 
-  for (let i = 0; i < SIMULATED_ROUTE_POINTS.length; i += 1) {
-    const point = SIMULATED_ROUTE_POINTS[i];
-    const result = await processBusLocationUpdate({ tripId, ...point });
-    if (!result) {
-      console.error(`Trip ${tripId} not found.`);
-      break;
-    }
+  try {
+    const trackingService = app.get(TrackingService);
+    const tripId = Number(process.argv[2] || DEFAULT_TRIP_ID);
 
+    await trackingService.resetTripToFirstStop(tripId);
     console.log(
-      `[Tick ${i + 1}/${SIMULATED_ROUTE_POINTS.length}] lat=${point.latitude}, lng=${point.longitude}, eta=${result.locationUpdate.etaMinutes}m, progress=${result.locationUpdate.progressPercent}%`
+      `Starting dev GPS simulation for tripId=${tripId} (interval ${TICK_INTERVAL_MS}ms)...`
     );
 
-    if (result.stopArrived) {
-      console.log(`  -> Stop arrived: ${result.stopArrived.stopName} (Next: ${result.stopArrived.nextStopName})`);
-    }
+    for (let i = 0; i < SIMULATED_ROUTE_POINTS.length; i += 1) {
+      const point = SIMULATED_ROUTE_POINTS[i];
+      const result = await trackingService.processBusLocationUpdate({ tripId, ...point });
+      if (!result) {
+        console.error(`Trip ${tripId} not found.`);
+        break;
+      }
 
-    if (i < SIMULATED_ROUTE_POINTS.length - 1) {
-      await new Promise((resolve) => setTimeout(resolve, TICK_INTERVAL_MS));
+      console.log(
+        `[Tick ${i + 1}/${SIMULATED_ROUTE_POINTS.length}] lat=${point.latitude}, lng=${point.longitude}, eta=${result.locationUpdate.etaMinutes}m, progress=${result.locationUpdate.progressPercent}%`
+      );
+
+      if (result.stopArrived) {
+        console.log(
+          `  -> Stop arrived: ${result.stopArrived.stopName} (Next: ${result.stopArrived.nextStopName})`
+        );
+      }
+
+      if (i < SIMULATED_ROUTE_POINTS.length - 1) {
+        await new Promise((resolve) => setTimeout(resolve, TICK_INTERVAL_MS));
+      }
     }
+  } finally {
+    await app.close();
   }
 
-  await pool.end();
   console.log('Trip simulation completed.');
 }
 
-runTripSimulation().catch(async (error) => {
+runTripSimulation().catch((error) => {
   console.error('Trip simulation failed:', error);
-  await pool.end();
   process.exit(1);
 });
