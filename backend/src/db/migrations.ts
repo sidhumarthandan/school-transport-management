@@ -124,6 +124,29 @@ export async function ensureSchemaUpgrades(db: Queryable): Promise<void> {
   await ensureColumn(db, 'incidents', 'bus_code', 'VARCHAR(32) NULL AFTER `trip_id`');
   await ensureColumn(db, 'incidents', 'description', 'VARCHAR(500) NULL AFTER `title`');
 
+  await ensureColumn(db, 'vehicles', 'latitude', 'DECIMAL(10, 7) NULL');
+  await ensureColumn(db, 'vehicles', 'longitude', 'DECIMAL(10, 7) NULL');
+  await ensureColumn(db, 'vehicles', 'speed_kmph', 'DECIMAL(5, 2) NOT NULL DEFAULT 0');
+  await ensureColumn(db, 'vehicles', 'heading', 'DECIMAL(5, 2) NOT NULL DEFAULT 0');
+
+  await ensureColumn(db, 'route_stops', 'landmark', 'VARCHAR(160) NULL');
+  await ensureColumn(db, 'route_stops', 'latitude', 'DECIMAL(10, 7) NULL');
+  await ensureColumn(db, 'route_stops', 'longitude', 'DECIMAL(10, 7) NULL');
+
+  await db.query(
+    `CREATE TABLE IF NOT EXISTS trip_events (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      trip_id INT NOT NULL,
+      event_time VARCHAR(20) NOT NULL,
+      title VARCHAR(160) NOT NULL,
+      description VARCHAR(255) NOT NULL,
+      tone ENUM('info', 'success', 'warning') NOT NULL DEFAULT 'info',
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_trip_events_trip (trip_id),
+      CONSTRAINT fk_trip_events_trip FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE
+    );`
+  );
+
   await db.query(
     `CREATE TABLE IF NOT EXISTS driver_profiles (
       user_id INT PRIMARY KEY,

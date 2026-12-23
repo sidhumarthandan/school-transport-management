@@ -1,4 +1,11 @@
 export const PARENT_HOME_QUERIES = {
+  PARENT_USER_CONTACT: `
+    SELECT email, phone
+    FROM users
+    WHERE id = ?
+    LIMIT 1
+  `,
+
   PARENT_CHILDREN_OVERVIEW: `
     SELECT
       s.id,
@@ -29,11 +36,22 @@ export const PARENT_HOME_QUERIES = {
     FROM students s
     JOIN route_stops rs ON rs.id = s.pickup_stop_id
     JOIN routes r ON r.id = s.route_id
-    LEFT JOIN trips t ON t.route_id = r.id
-    LEFT JOIN vehicles v ON v.id = t.vehicle_id
+    LEFT JOIN trips t ON t.id = (
+      SELECT t2.id
+      FROM trips t2
+      WHERE t2.route_id = r.id
+      ORDER BY FIELD(t2.status, ?, ?, ?, ?), t2.id ASC
+      LIMIT 1
+    )
+    LEFT JOIN vehicles v ON v.id = COALESCE(s.vehicle_id, t.vehicle_id)
     LEFT JOIN users drv ON drv.id = t.driver_id
     LEFT JOIN users att ON att.id = t.attendant_id
-    WHERE s.parent_id = ?
+    WHERE s.school_id = ?
+      AND (
+        s.parent_id = ?
+        OR (? != '' AND LOWER(s.parent_email) = LOWER(?))
+        OR (? != '' AND s.parent_phone = ?)
+      )
     ORDER BY s.id ASC
   `,
 
