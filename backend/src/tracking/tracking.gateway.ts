@@ -13,6 +13,7 @@ import { AuthTokenPayload } from '../common/types/auth.types';
 import { PARENT_API_MESSAGES, WS_ROUTES } from '../constants/api.constants';
 import {
   TRACKING_CONFIG,
+  TRIP_STATUSES,
   USER_ROLES,
   WS_CLOSE_CODES,
   WS_EVENTS,
@@ -24,6 +25,7 @@ interface ClientSubscription {
   tripId: number | null;
   lastSignature: string;
   lastNextStopName: string | null;
+  lastTripStatus: string | null;
 }
 
 interface AuthenticatedSocket extends WebSocket {
@@ -72,6 +74,7 @@ export class TrackingGateway
   ): string {
     return [
       snapshot.tripId,
+      snapshot.tripStatus,
       snapshot.gpsStatus,
       snapshot.busLocation?.latitude,
       snapshot.busLocation?.longitude,
@@ -175,6 +178,7 @@ export class TrackingGateway
         tripId: access.tripId,
         lastSignature: this.buildTrackingSignature(snapshot),
         lastNextStopName: snapshot.nextStopName,
+        lastTripStatus: snapshot.tripStatus,
       });
 
       this.sendSocketJson(client, WS_EVENTS.SUBSCRIBED, {
@@ -207,20 +211,33 @@ export class TrackingGateway
           const signature = this.buildTrackingSignature(snapshot);
           if (signature === sub.lastSignature) continue;
 
-          if (
+          const reachedFinalStop =
+            snapshot.tripStatus === TRIP_STATUSES.COMPLETED &&
+            sub.lastTripStatus !== TRIP_STATUSES.COMPLETED &&
+            sub.lastNextStopName;
+          const advancedStop =
             sub.lastNextStopName &&
             snapshot.nextStopName &&
-            sub.lastNextStopName !== snapshot.nextStopName
-          ) {
+            sub.lastNextStopName !== snapshot.nextStopName;
+
+          if (advancedStop || reachedFinalStop) {
             this.sendSocketJson(client, WS_EVENTS.BUS_STOP_ARRIVED, {
               tripId: snapshot.tripId,
               stopName: sub.lastNextStopName,
-              nextStopId: snapshot.nextStopId,
-              nextStopName: snapshot.nextStopName,
+              nextStopId: reachedFinalStop ? null : snapshot.nextStopId,
+              nextStopName: reachedFinalStop ? null : snapshot.nextStopName,
               actualTime: new Date().toLocaleTimeString([], {
                 hour: '2-digit',
                 minute: '2-digit',
               }),
+            });
+          }
+
+          if (snapshot.tripStatus && snapshot.tripStatus !== sub.lastTripStatus) {
+            this.sendSocketJson(client, WS_EVENTS.TRIP_STATUS_CHANGED, {
+              tripId: snapshot.tripId,
+              status: snapshot.tripStatus,
+              delayMinutes: snapshot.delayMinutes,
             });
           }
 
@@ -233,6 +250,8 @@ export class TrackingGateway
               heading: snapshot.busLocation.heading,
               etaMinutes: snapshot.etaMinutes,
               progressPercent: snapshot.progressPercent,
+              nextStopName: snapshot.nextStopName,
+              tripStatus: snapshot.tripStatus,
               gpsStatus: snapshot.gpsStatus,
               timestamp: snapshot.lastGpsAt || new Date().toISOString(),
             });
@@ -241,6 +260,7 @@ export class TrackingGateway
           sub.tripId = snapshot.tripId;
           sub.lastSignature = signature;
           sub.lastNextStopName = snapshot.nextStopName;
+          sub.lastTripStatus = snapshot.tripStatus;
         } catch {
           // Ignore transient sync failures on individual client ticks
         }

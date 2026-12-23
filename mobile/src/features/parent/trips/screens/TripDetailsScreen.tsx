@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import {
+  ParentEmptyState,
   ParentHeaderBar,
   ParentScreenContainer,
   ParentStatusBadge,
@@ -34,8 +35,15 @@ export function TripDetailsScreen() {
 
   if (!selectedChild) {
     return (
-      <ParentScreenContainer>
+      <ParentScreenContainer refreshing={tripRefreshing} onRefresh={handleRefresh}>
         <ParentHeaderBar title={t('tripDetailsTitle')} onBack={() => navigation.goBack()} />
+        <ParentEmptyState
+          icon="bus-outline"
+          title={t('noTrackingTitle')}
+          body={t('noTrackingBody')}
+          actionLabel={t('refreshCta')}
+          onAction={handleRefresh}
+        />
       </ParentScreenContainer>
     );
   }

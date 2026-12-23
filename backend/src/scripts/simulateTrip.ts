@@ -3,41 +3,48 @@ import dotenv from 'dotenv';
 import path from 'path';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../app.module';
-import { initializeDatabase } from '../db/init';
 import { TrackingService } from '../tracking/tracking.service';
 
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
-const DEFAULT_TRIP_ID = 1;
 const TICK_INTERVAL_MS = 2500;
 
-const SIMULATED_ROUTE_POINTS = [
-  { latitude: 13.0853, longitude: 80.2016, speedKmph: 24, heading: 85 },
-  { latitude: 13.0861, longitude: 80.2058, speedKmph: 28, heading: 90 },
-  { latitude: 13.0869, longitude: 80.2102, speedKmph: 26, heading: 105 },
-  { latitude: 13.0852, longitude: 80.2141, speedKmph: 30, heading: 118 },
-  { latitude: 13.0836, longitude: 80.2179, speedKmph: 27, heading: 112 },
-  { latitude: 13.0825, longitude: 80.2221, speedKmph: 25, heading: 108 },
-  { latitude: 13.0815, longitude: 80.2264, speedKmph: 18, heading: 100 },
-];
-
 async function runTripSimulation(): Promise<void> {
-  await initializeDatabase();
   const app = await NestFactory.createApplicationContext(AppModule, {
     logger: ['error', 'warn'],
   });
 
   try {
     const trackingService = app.get(TrackingService);
-    const tripId = Number(process.argv[2] || DEFAULT_TRIP_ID);
+    const argTripId = process.argv[2] ? Number(process.argv[2]) : null;
+    if (argTripId !== null && (!Number.isInteger(argTripId) || argTripId <= 0)) {
+      console.error('Invalid tripId argument. Usage: npm run simulate:trip -- <tripId>');
+      process.exitCode = 1;
+      return;
+    }
 
-    await trackingService.resetTripToFirstStop(tripId);
+    const tripId = argTripId ?? (await trackingService.findDefaultSimulationTripId());
+    if (!tripId) {
+      console.error(
+        'No trips found in database. Assign a driver or attendant to a bus in Admin Panel -> Bus & Routes first.'
+      );
+      process.exitCode = 1;
+      return;
+    }
+
+    const waypoints = await trackingService.prepareTripSimulation(tripId);
+    if (waypoints.length === 0) {
+      console.error(`Trip ${tripId} or its route stops were not found.`);
+      process.exitCode = 1;
+      return;
+    }
+
     console.log(
-      `Starting dev GPS simulation for tripId=${tripId} (interval ${TICK_INTERVAL_MS}ms)...`
+      `Starting dev GPS simulation for tripId=${tripId} across ${waypoints.length} waypoints (interval ${TICK_INTERVAL_MS}ms)...`
     );
 
-    for (let i = 0; i < SIMULATED_ROUTE_POINTS.length; i += 1) {
-      const point = SIMULATED_ROUTE_POINTS[i];
+    for (let i = 0; i < waypoints.length; i += 1) {
+      const point = waypoints[i];
       const result = await trackingService.processBusLocationUpdate({ tripId, ...point });
       if (!result) {
         console.error(`Trip ${tripId} not found.`);
@@ -45,16 +52,18 @@ async function runTripSimulation(): Promise<void> {
       }
 
       console.log(
-        `[Tick ${i + 1}/${SIMULATED_ROUTE_POINTS.length}] lat=${point.latitude}, lng=${point.longitude}, eta=${result.locationUpdate.etaMinutes}m, progress=${result.locationUpdate.progressPercent}%`
+        `[Tick ${i + 1}/${waypoints.length}] lat=${point.latitude}, lng=${point.longitude}, eta=${result.locationUpdate.etaMinutes}m, progress=${result.locationUpdate.progressPercent}%`
       );
 
       if (result.stopArrived) {
         console.log(
-          `  -> Stop arrived: ${result.stopArrived.stopName} (Next: ${result.stopArrived.nextStopName})`
+          `  -> Stop arrived: ${result.stopArrived.stopName} (Next: ${
+            result.stopArrived.nextStopName || 'Route Completed'
+          })`
         );
       }
 
-      if (i < SIMULATED_ROUTE_POINTS.length - 1) {
+      if (i < waypoints.length - 1) {
         await new Promise((resolve) => setTimeout(resolve, TICK_INTERVAL_MS));
       }
     }
