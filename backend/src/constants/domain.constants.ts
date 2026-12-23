@@ -14,6 +14,13 @@ export const TRIP_STATUSES = {
   COMPLETED: 'completed',
 } as const;
 
+export const TRIP_PRIORITY_ORDER = [
+  TRIP_STATUSES.IN_PROGRESS,
+  TRIP_STATUSES.DELAYED,
+  TRIP_STATUSES.SCHEDULED,
+  TRIP_STATUSES.COMPLETED,
+] as const;
+
 export const TRIP_DIRECTION_LABELS = {
   morning_pickup: 'Morning Pickup',
   afternoon_drop: 'Afternoon Drop-off',

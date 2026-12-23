@@ -1,12 +1,43 @@
 import { Injectable } from '@nestjs/common';
 import { RowDataPacket } from 'mysql2';
-import { HOME_SUBROUTES, HTTP_STATUS, PARENT_API_MESSAGES } from '../constants/api.constants';
-import { USER_ROLES } from '../constants/domain.constants';
-import { pool } from '../db/pool';
-import { AuthenticatedRequest, requireAuth, requireRole } from '../middleware/auth';
-import { getParentHomeData } from '../services/home.service';
-import { sendError, sendSuccess } from '../utils/apiResponse';
+import { PARENT_HOME_LIMITS } from '../constants/api.constants';
+import { ALERT_TARGETS, TRIP_PRIORITY_ORDER, USER_ROLES } from '../constants/domain.constants';
+import { PARENT_HOME_QUERIES } from '../constants/homeQueries.constants';
 import { DatabaseService } from '../database/database.service';
+import {
+  buildParentRouteStops,
+  maskPhoneNumber,
+  RouteStopRecord,
+} from '../utils/formatters';
+import { resolveGpsStatus } from '../utils/geofence';
+
+interface ParentChildRow extends RowDataPacket {
+  id: number;
+  fullName: string;
+  gradeSection: string;
+  boardingStatus: string;
+  etaMinutes: number;
+  pickupStopId: number;
+  pickupStopName: string;
+  pickupTime: string;
+  routeId: number;
+  routeCode: string;
+  routeName: string;
+  busCode: string | null;
+  registrationNumber: string | null;
+  gpsStatus: string | null;
+  lastGpsAt: string | null;
+  tripId: number | null;
+  tripType: string | null;
+  tripStatus: string | null;
+  scheduledStart: string | null;
+  nextStopName: string | null;
+  delayMinutes: number | null;
+  driverName: string | null;
+  driverPhone: string | null;
+  attendantName: string | null;
+  attendantPhone: string | null;
+}
 
 @Injectable()
 export class HomeService {
@@ -176,72 +207,87 @@ export class HomeService {
     };
   }
 
-homeRouter.get(
-  HOME_SUBROUTES.PARENT,
-  requireRole(USER_ROLES.PARENT),
-  async (req: AuthenticatedRequest, res: Response) => {
-    try {
-      const data = await getParentHomeData(req.user!.userId, req.user!.schoolId);
-      sendSuccess(res, data, PARENT_API_MESSAGES.PARENT_HOME_SUCCESS, HTTP_STATUS.OK);
-    } catch (error) {
-      sendError(
-        res,
-        PARENT_API_MESSAGES.PARENT_HOME_FAILED,
-        HTTP_STATUS.INTERNAL_SERVER_ERROR,
-        error
-      );
-    }
-  }
-);
   async getParentHome(parentId: number, schoolId: number) {
     const [parentUser] = await this.db.query<RowDataPacket[]>(
-      'SELECT email, phone FROM users WHERE id = ? LIMIT 1',
+      PARENT_HOME_QUERIES.PARENT_USER_CONTACT,
       [parentId]
     );
     const parentEmail = parentUser?.email || '';
     const parentPhone = parentUser?.phone || '';
 
-    const children = await this.db.query<RowDataPacket[]>(
-      `SELECT s.id, s.full_name AS fullName, s.grade_section AS gradeSection,
-              s.boarding_status AS boardingStatus, s.eta_minutes AS etaMinutes,
-              rs.name AS pickupStopName, rs.scheduled_time AS pickupTime,
-              r.code AS routeCode, r.name AS routeName,
-              v.bus_code AS busCode, v.registration_number AS registrationNumber,
-              v.gps_status AS gpsStatus, v.last_gps_at AS lastGpsAt,
-              t.status AS tripStatus, t.next_stop_name AS nextStopName, t.delay_minutes AS delayMinutes
-       FROM students s
-       JOIN route_stops rs ON rs.id = s.pickup_stop_id
-       JOIN routes r ON r.id = s.route_id
-       LEFT JOIN trips t ON t.route_id = r.id
-       LEFT JOIN vehicles v ON v.id = COALESCE(s.vehicle_id, t.vehicle_id)
-       WHERE s.school_id = ?
-         AND (
-           s.parent_id = ?
-           OR (? != '' AND LOWER(s.parent_email) = LOWER(?))
-           OR (? != '' AND s.parent_phone = ?)
-         )
-       ORDER BY s.id ASC`,
-      [schoolId, parentId, parentEmail, parentEmail, parentPhone, parentPhone]
+    const childRows = await this.db.query<ParentChildRow[]>(
+      PARENT_HOME_QUERIES.PARENT_CHILDREN_OVERVIEW,
+      [...TRIP_PRIORITY_ORDER, schoolId, parentId, parentEmail, parentEmail, parentPhone, parentPhone]
     );
 
-    const alerts = await this.db.query<RowDataPacket[]>(
-      `SELECT id, title, message, severity, created_at AS createdAt
-       FROM alerts
-       WHERE school_id = ? AND role_target IN ('parent', 'all')
-       ORDER BY id DESC LIMIT 5`,
-      [schoolId]
+    const uniqueRouteIds = Array.from(new Set(childRows.map((c) => c.routeId)));
+    const stopsByRouteId = new Map<number, RouteStopRecord[]>();
+
+    await Promise.all(
+      uniqueRouteIds.map(async (routeId) => {
+        const stopRows = await this.db.query<RowDataPacket[]>(
+          PARENT_HOME_QUERIES.ROUTE_STOPS_BY_ROUTE,
+          [routeId]
+        );
+        stopsByRouteId.set(routeId, stopRows as RouteStopRecord[]);
+      })
     );
 
-    const [school] = await this.db.query<RowDataPacket[]>(
-      'SELECT emergency_phone AS emergencyPhone FROM schools WHERE id = ? LIMIT 1',
-      [schoolId]
-    );
+    const children = childRows.map((row) => {
+      const routeStops = stopsByRouteId.get(row.routeId) || [];
+      const { stops, progressPercent } = buildParentRouteStops(
+        routeStops,
+        row.pickupStopId,
+        row.nextStopName,
+        row.tripStatus
+      );
+
+      return {
+        id: row.id,
+        fullName: row.fullName,
+        gradeSection: row.gradeSection,
+        boardingStatus: row.boardingStatus,
+        etaMinutes: row.etaMinutes,
+        pickupStopName: row.pickupStopName,
+        pickupTime: row.pickupTime,
+        routeId: row.routeId,
+        routeCode: row.routeCode,
+        routeName: row.routeName,
+        busCode: row.busCode,
+        registrationNumber: row.registrationNumber,
+        gpsStatus: resolveGpsStatus(row.gpsStatus, row.lastGpsAt),
+        lastGpsAt: row.lastGpsAt,
+        tripId: row.tripId,
+        tripType: row.tripType,
+        tripStatus: row.tripStatus,
+        scheduledStart: row.scheduledStart,
+        nextStopName: row.nextStopName,
+        delayMinutes: row.delayMinutes,
+        driverName: row.driverName,
+        driverPhoneMasked: maskPhoneNumber(row.driverPhone),
+        attendantName: row.attendantName,
+        attendantPhoneMasked: maskPhoneNumber(row.attendantPhone),
+        progressPercent,
+        stops,
+      };
+    });
+
+    const [alerts, schoolRows] = await Promise.all([
+      this.db.query<RowDataPacket[]>(PARENT_HOME_QUERIES.PARENT_ALERTS, [
+        schoolId,
+        ALERT_TARGETS.PARENT,
+        ALERT_TARGETS.ALL,
+        PARENT_HOME_LIMITS.RECENT_ALERTS,
+      ]),
+      this.db.query<RowDataPacket[]>(PARENT_HOME_QUERIES.SCHOOL_EMERGENCY_PHONE, [schoolId]),
+    ]);
 
     return {
-      role: 'parent',
+      role: USER_ROLES.PARENT,
       children,
       alerts,
-      emergencyPhone: school?.emergencyPhone || '',
+      unreadAlertsCount: alerts.length,
+      emergencyPhone: schoolRows[0]?.emergencyPhone || '',
     };
   }
 }

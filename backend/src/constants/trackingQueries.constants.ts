@@ -8,7 +8,13 @@ export const TRACKING_QUERIES = {
       s.pickup_stop_id AS pickupStopId,
       s.eta_minutes AS etaMinutes
     FROM students s
-    WHERE s.id = ? AND s.parent_id = ? AND s.school_id = ?
+    WHERE s.id = ?
+      AND s.school_id = ?
+      AND (
+        s.parent_id = ?
+        OR (? != '' AND LOWER(s.parent_email) = LOWER(?))
+        OR (? != '' AND s.parent_phone = ?)
+      )
     LIMIT 1
   `,
 
@@ -33,9 +39,15 @@ export const TRACKING_QUERIES = {
       v.last_gps_at AS lastGpsAt
     FROM students s
     LEFT JOIN trips t ON t.route_id = s.route_id
-    LEFT JOIN vehicles v ON v.id = t.vehicle_id
-    WHERE s.id = ? AND s.parent_id = ? AND s.school_id = ?
-    ORDER BY FIELD(t.status, 'in_progress', 'delayed', 'scheduled', 'completed'), t.id ASC
+    LEFT JOIN vehicles v ON v.id = COALESCE(s.vehicle_id, t.vehicle_id)
+    WHERE s.id = ?
+      AND s.school_id = ?
+      AND (
+        s.parent_id = ?
+        OR (? != '' AND LOWER(s.parent_email) = LOWER(?))
+        OR (? != '' AND s.parent_phone = ?)
+      )
+    ORDER BY FIELD(t.status, ?, ?, ?, ?), t.id ASC
     LIMIT 1
   `,
 
@@ -74,12 +86,18 @@ export const TRACKING_QUERIES = {
     FROM students s
     JOIN routes r ON r.id = s.route_id
     JOIN trips t ON t.route_id = r.id
-    JOIN vehicles v ON v.id = t.vehicle_id
+    JOIN vehicles v ON v.id = COALESCE(s.vehicle_id, t.vehicle_id)
     LEFT JOIN users drv ON drv.id = t.driver_id
     LEFT JOIN users att ON att.id = t.attendant_id
-    WHERE s.id = ? AND s.parent_id = ? AND s.school_id = ?
+    WHERE s.id = ?
+      AND s.school_id = ?
+      AND (
+        s.parent_id = ?
+        OR (? != '' AND LOWER(s.parent_email) = LOWER(?))
+        OR (? != '' AND s.parent_phone = ?)
+      )
       AND (? IS NULL OR t.id = ?)
-    ORDER BY FIELD(t.status, 'in_progress', 'delayed', 'scheduled', 'completed'), t.id ASC
+    ORDER BY FIELD(t.status, ?, ?, ?, ?), t.id ASC
     LIMIT 1
   `,
 

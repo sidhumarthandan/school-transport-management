@@ -1,14 +1,31 @@
 import { Module } from '@nestjs/common';
+import { APP_FILTER } from '@nestjs/core';
 import { AdminModule } from './admin/admin.module';
 import { AuthModule } from './auth/auth.module';
+import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { DatabaseModule } from './database/database.module';
 import { HealthController } from './health.controller';
 import { HomeModule } from './home/home.module';
 import { MailModule } from './mail/mail.module';
+import { TrackingModule } from './tracking/tracking.module';
 import { TransportModule } from './transport/transport.module';
 
 @Module({
-  imports: [DatabaseModule, MailModule, AuthModule, HomeModule, AdminModule, TransportModule],
+  imports: [
+    DatabaseModule,
+    MailModule,
+    AuthModule,
+    HomeModule,
+    AdminModule,
+    TransportModule,
+    TrackingModule,
+  ],
   controllers: [HealthController],
+  providers: [
+    {
+      provide: APP_FILTER,
+      useClass: HttpExceptionFilter,
+    },
+  ],
 })
 export class AppModule {}
