@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
-import { LayoutDashboard, LogOut, ShieldCheck, Users } from 'lucide-react';
+import { Bus, Car, GraduationCap, LayoutDashboard, LogOut, ShieldCheck, Users } from 'lucide-react';
 import { apiFetch, AuthUser, tokenStore, VerificationInfo } from './api';
 import { AdminAuthView, ForceChangePasswordView } from './components/AuthPages';
+import { BusRoutesPage } from './components/bus-routes/BusRoutesPage';
 import { DashboardPage } from './components/DashboardPage';
+import { DriverManagementPage } from './components/drivers/DriverManagementPage';
+import { StudentsPage } from './components/students/StudentsPage';
 import { UserManagementPage } from './components/UserManagementPage';
 
-type AdminTab = 'overview' | 'users';
+type AdminTab = 'overview' | 'buses' | 'drivers' | 'students' | 'users';
 
 export function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -99,6 +102,27 @@ export function App() {
             Operations Overview
           </button>
           <button
+            className={`nav-item ${tab === 'buses' ? 'active' : ''}`}
+            onClick={() => setTab('buses')}
+          >
+            <Bus size={18} />
+            Bus & Routes
+          </button>
+          <button
+            className={`nav-item ${tab === 'drivers' ? 'active' : ''}`}
+            onClick={() => setTab('drivers')}
+          >
+            <Car size={18} />
+            Driver Management
+          </button>
+          <button
+            className={`nav-item ${tab === 'students' ? 'active' : ''}`}
+            onClick={() => setTab('students')}
+          >
+            <GraduationCap size={18} />
+            Students
+          </button>
+          <button
             className={`nav-item ${tab === 'users' ? 'active' : ''}`}
             onClick={() => setTab('users')}
           >
@@ -121,7 +145,17 @@ export function App() {
       </aside>
 
       <main className="main-content">
-        {tab === 'overview' ? <DashboardPage /> : <UserManagementPage currentUser={user} />}
+        {tab === 'overview' ? (
+          <DashboardPage />
+        ) : tab === 'buses' ? (
+          <BusRoutesPage />
+        ) : tab === 'drivers' ? (
+          <DriverManagementPage />
+        ) : tab === 'students' ? (
+          <StudentsPage />
+        ) : (
+          <UserManagementPage currentUser={user} />
+        )}
       </main>
     </div>
   );

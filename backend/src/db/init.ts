@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import mysql, { RowDataPacket } from 'mysql2/promise';
 import dotenv from 'dotenv';
+import { ensureSchemaUpgrades } from './migrations';
 
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
@@ -140,6 +141,7 @@ export async function initializeDatabase(): Promise<void> {
   );
 
   await migrateUserRolesToSingleRole(connection, dbName);
+  await ensureSchemaUpgrades(connection);
 
   await connection.end();
 

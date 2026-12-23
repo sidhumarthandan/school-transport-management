@@ -1,0 +1,219 @@
+import React, { useMemo, useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { COLORS, ROLE_THEMES } from '../../../core/theme/colors';
+import { AppButton } from '../../../shared/components/UI';
+import { ScreenTopBar, StudentStatusBadge } from '../components/AttendantPrimitives';
+import { useAttendant } from '../store/AttendantContext';
+import { AttendantStackParamList } from '../types/attendant.types';
+
+type NavProp = NativeStackNavigationProp<AttendantStackParamList>;
+
+export function DeboardingScreen() {
+  const theme = ROLE_THEMES.attendant;
+  const navigation = useNavigation<NavProp>();
+  const {
+    assignedTrip,
+    students,
+    summary,
+    mutatingId,
+    refreshing,
+    refresh,
+    markStudentStatus,
+    deboardAllBoarded,
+  } = useAttendant();
+
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const boardedStudents = useMemo(
+    () => students.filter((s) => s.boardingStatus === 'boarded'),
+    [students]
+  );
+
+  const droppedStudents = useMemo(
+    () => students.filter((s) => s.boardingStatus === 'dropped'),
+    [students]
+  );
+
+  const handleBulkDeboard = async () => {
+    try {
+      setBulkBusy(true);
+      setError(null);
+      const msg = await deboardAllBoarded();
+      setMessage(msg);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to deboard students');
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const handleDeboard = async (studentId: number) => {
+    try {
+      setError(null);
+      setMessage(null);
+      await markStudentStatus(studentId, 'dropped');
+      setMessage('Student marked as deboarded.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Unable to update deboarding status');
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.safe} edges={['top']}>
+      <ScrollView
+        contentContainerStyle={styles.container}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.accent} />
+        }
+      >
+        <ScreenTopBar
+          title="Deboarding Verification"
+          subtitle={
+            assignedTrip
+              ? `${assignedTrip.busCode} • ${summary.boarded} on bus / ${summary.dropped} dropped`
+              : 'Verify student drop-off'
+          }
+          onBack={() => navigation.goBack()}
+        />
+
+        {message ? (
+          <View style={styles.successBanner}>
+            <Text style={styles.successText}>{message}</Text>
+          </View>
+        ) : null}
+        {error ? (
+          <View style={styles.errorBanner}>
+            <Text style={styles.errorText}>{error}</Text>
+          </View>
+        ) : null}
+
+        {boardedStudents.length > 0 ? (
+          <View style={{ marginBottom: 14 }}>
+            <AppButton
+              title={`Deboard All on Bus (${boardedStudents.length})`}
+              color={COLORS.info}
+              loading={bulkBusy}
+              onPress={handleBulkDeboard}
+            />
+          </View>
+        ) : null}
+
+        <Text style={styles.sectionTitle}>Currently On Bus ({boardedStudents.length})</Text>
+        <View style={styles.list}>
+          {boardedStudents.map((student) => {
+            const busy = mutatingId === student.id;
+            return (
+              <View key={student.id} style={styles.card}>
+                <TouchableOpacity
+                  style={styles.rowBetween}
+                  onPress={() => navigation.navigate('StudentDetails', { studentId: student.id })}
+                >
+                  <View style={{ flex: 1, paddingRight: 8 }}>
+                    <Text style={styles.name}>{student.fullName}</Text>
+                    <Text style={styles.meta}>
+                      {student.gradeSection} • Drop Stop: {student.stopName} ({student.stopTime})
+                    </Text>
+                    <Text style={styles.parentMeta}>
+                      Guardian: {student.parentName || '—'} ({student.parentPhone || '—'})
+                    </Text>
+                  </View>
+                  <StudentStatusBadge status={student.boardingStatus} />
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  disabled={busy}
+                  style={[styles.deboardBtn, { backgroundColor: COLORS.info }]}
+                  onPress={() => handleDeboard(student.id)}
+                >
+                  <Text style={styles.deboardBtnText}>Mark Deboarded (Dropped)</Text>
+                </TouchableOpacity>
+              </View>
+            );
+          })}
+          {boardedStudents.length === 0 ? (
+            <View style={styles.card}>
+              <Text style={styles.meta}>No students currently boarded on the bus.</Text>
+            </View>
+          ) : null}
+        </View>
+
+        <Text style={[styles.sectionTitle, { marginTop: 18 }]}>
+          Already Deboarded ({droppedStudents.length})
+        </Text>
+        <View style={styles.list}>
+          {droppedStudents.map((student) => (
+            <TouchableOpacity
+              key={student.id}
+              style={styles.card}
+              onPress={() => navigation.navigate('StudentDetails', { studentId: student.id })}
+            >
+              <View style={styles.rowBetween}>
+                <View style={{ flex: 1, paddingRight: 8 }}>
+                  <Text style={styles.name}>{student.fullName}</Text>
+                  <Text style={styles.meta}>
+                    {student.gradeSection} • {student.stopName}
+                  </Text>
+                </View>
+                <StudentStatusBadge status={student.boardingStatus} />
+              </View>
+            </TouchableOpacity>
+          ))}
+          {droppedStudents.length === 0 ? (
+            <View style={styles.card}>
+              <Text style={styles.meta}>No students deboarded yet.</Text>
+            </View>
+          ) : null}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: COLORS.bg },
+  container: { padding: 16, paddingBottom: 32 },
+  sectionTitle: { color: COLORS.text, fontSize: 16, fontWeight: '800', marginBottom: 10 },
+  list: { gap: 10 },
+  card: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  name: { color: COLORS.text, fontSize: 15, fontWeight: '800' },
+  meta: { color: COLORS.textMuted, fontSize: 12, marginTop: 4 },
+  parentMeta: { color: '#93C5FD', fontSize: 12, marginTop: 4, fontWeight: '600' },
+  deboardBtn: {
+    marginTop: 12,
+    height: 38,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  deboardBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
+  successBanner: {
+    backgroundColor: COLORS.successBg,
+    borderWidth: 1,
+    borderColor: `${COLORS.success}55`,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 12,
+  },
+  successText: { color: '#6EE7B7', fontSize: 13, fontWeight: '600' },
+  errorBanner: {
+    backgroundColor: COLORS.dangerBg,
+    borderWidth: 1,
+    borderColor: `${COLORS.danger}55`,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 12,
+  },
+  errorText: { color: '#FCA5A5', fontSize: 13 },
+});
