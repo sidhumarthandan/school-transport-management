@@ -44,21 +44,31 @@ export function estimateEtaMinutes(distanceMeters: number, speedKmph: number): n
  */
 export function resolveGpsStatus(
   persistedStatus: string | null | undefined,
-  lastGpsAt: string | Date | null | undefined
+  lastGpsAt: string | Date | null | undefined,
+  gpsAgeSeconds?: number | null
 ): GpsStatusValue {
   if (persistedStatus === GPS_STATUSES.OFFLINE) {
     return GPS_STATUSES.OFFLINE;
   }
-  if (!lastGpsAt) {
-    return persistedStatus === GPS_STATUSES.STALE ? GPS_STATUSES.STALE : GPS_STATUSES.LIVE;
+
+  let ageSeconds: number | null =
+    gpsAgeSeconds !== null && gpsAgeSeconds !== undefined && !Number.isNaN(Number(gpsAgeSeconds))
+      ? Math.max(0, Number(gpsAgeSeconds))
+      : null;
+
+  if (ageSeconds === null) {
+    if (!lastGpsAt) {
+      return persistedStatus === GPS_STATUSES.STALE ? GPS_STATUSES.STALE : GPS_STATUSES.LIVE;
+    }
+
+    const parsedTime = new Date(lastGpsAt).getTime();
+    if (Number.isNaN(parsedTime)) {
+      return GPS_STATUSES.LIVE;
+    }
+
+    ageSeconds = Math.max(0, (Date.now() - parsedTime) / 1000);
   }
 
-  const parsedTime = new Date(lastGpsAt).getTime();
-  if (Number.isNaN(parsedTime)) {
-    return GPS_STATUSES.LIVE;
-  }
-
-  const ageSeconds = Math.max(0, (Date.now() - parsedTime) / 1000);
   if (ageSeconds >= TRACKING_CONFIG.OFFLINE_THRESHOLD_SECONDS) {
     return GPS_STATUSES.OFFLINE;
   }
