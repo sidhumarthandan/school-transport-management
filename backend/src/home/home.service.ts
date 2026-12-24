@@ -27,6 +27,7 @@ interface ParentChildRow extends RowDataPacket {
   registrationNumber: string | null;
   gpsStatus: string | null;
   lastGpsAt: string | null;
+  gpsAgeSeconds: number | null;
   tripId: number | null;
   tripType: string | null;
   tripStatus: string | null;
@@ -255,7 +256,7 @@ export class HomeService {
         routeName: row.routeName,
         busCode: row.busCode,
         registrationNumber: row.registrationNumber,
-        gpsStatus: resolveGpsStatus(row.gpsStatus, row.lastGpsAt),
+        gpsStatus: resolveGpsStatus(row.gpsStatus, row.lastGpsAt, row.gpsAgeSeconds),
         lastGpsAt: row.lastGpsAt,
         tripId: row.tripId,
         tripType: row.tripType,

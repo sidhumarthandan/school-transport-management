@@ -44,6 +44,7 @@ interface TrackingSnapshotRow extends RowDataPacket {
   speedKmph: number | string | null;
   heading: number | string | null;
   lastGpsAt: string | null;
+  gpsAgeSeconds: number | null;
 }
 
 interface TripDetailRow extends RowDataPacket {
@@ -194,7 +195,7 @@ export class TrackingService {
       tripStatus: snapshot.tripStatus,
       busCode: snapshot.busCode,
       registrationNumber: snapshot.registrationNumber,
-      gpsStatus: resolveGpsStatus(snapshot.gpsStatus, snapshot.lastGpsAt),
+      gpsStatus: resolveGpsStatus(snapshot.gpsStatus, snapshot.lastGpsAt, snapshot.gpsAgeSeconds),
       lastGpsAt: snapshot.lastGpsAt,
       busLocation:
         lat !== null && lng !== null

@@ -23,6 +23,7 @@ export const PARENT_HOME_QUERIES = {
       v.registration_number AS registrationNumber,
       v.gps_status AS gpsStatus,
       v.last_gps_at AS lastGpsAt,
+      TIMESTAMPDIFF(SECOND, v.last_gps_at, NOW()) AS gpsAgeSeconds,
       t.id AS tripId,
       t.trip_type AS tripType,
       t.status AS tripStatus,

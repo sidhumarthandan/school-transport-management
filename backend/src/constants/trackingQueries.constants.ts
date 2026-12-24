@@ -36,7 +36,8 @@ export const TRACKING_QUERIES = {
       v.longitude,
       v.speed_kmph AS speedKmph,
       v.heading,
-      v.last_gps_at AS lastGpsAt
+      v.last_gps_at AS lastGpsAt,
+      TIMESTAMPDIFF(SECOND, v.last_gps_at, NOW()) AS gpsAgeSeconds
     FROM students s
     LEFT JOIN trips t ON t.route_id = s.route_id
     LEFT JOIN vehicles v ON v.id = COALESCE(s.vehicle_id, t.vehicle_id)
