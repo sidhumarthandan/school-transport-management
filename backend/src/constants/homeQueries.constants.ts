@@ -68,14 +68,6 @@ export const PARENT_HOME_QUERIES = {
     ORDER BY stop_order ASC
   `,
 
-  PARENT_ALERTS: `
-    SELECT id, title, message, severity, created_at AS createdAt
-    FROM alerts
-    WHERE school_id = ? AND role_target IN (?, ?)
-    ORDER BY id DESC
-    LIMIT ?
-  `,
-
   SCHOOL_EMERGENCY_PHONE: `
     SELECT emergency_phone AS emergencyPhone
     FROM schools

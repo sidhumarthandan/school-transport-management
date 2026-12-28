@@ -10,7 +10,7 @@ import {
   ParentStatusBadge,
 } from '../../components/ParentPrimitives';
 import { useParentTheme, useParentTranslation } from '../../hooks/useParentUi';
-import { markAlertRead, selectAlerts } from '../../store/slices/parentTrackingSlice';
+import { markAlertReadThunk, selectAlerts } from '../../store/slices/parentAlertsSlice';
 import { PARENT_RADIUS, ParentColors } from '../../theme/parentTheme';
 import { ParentStackParamList } from '../../types/parent.types';
 
@@ -30,9 +30,11 @@ export function NotificationDetailsScreen() {
 
   useEffect(() => {
     if (alert?.unread) {
-      dispatch(markAlertRead(alert.id));
+      void dispatch(
+        markAlertReadThunk({ uiId: alert.id, backendId: alert.backendId })
+      );
     }
-  }, [alert?.id, alert?.unread, dispatch]);
+  }, [alert?.backendId, alert?.id, alert?.unread, dispatch]);
 
   if (!alert) {
     return (

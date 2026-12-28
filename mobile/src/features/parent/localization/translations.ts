@@ -170,6 +170,15 @@ export const PARENT_TRANSLATIONS = {
     consentAcceptedBadge: 'Accepted',
     consentWithdrawnBadge: 'Withdrawn',
     consentPendingBadge: 'Pending',
+    markAllRead: 'Mark all read',
+    noAlertsTitle: 'No alerts yet',
+    noAlertsEmpty: 'No unread alerts right now.',
+    attendanceNoRecordsTitle: 'No attendance logs yet',
+    attendanceNoRecordsBody:
+      'Daily boarding and deboarding logs for your child will appear here once recorded by the bus crew.',
+    attendanceSummaryTotal: 'Trips',
+    attendanceSummaryCompleted: 'Boarded / Dropped',
+    attendanceSummaryAbsent: 'Absent',
   },
   ta: {
     tabHome: 'முகப்பு',
@@ -328,6 +337,15 @@ export const PARENT_TRANSLATIONS = {
     consentAcceptedBadge: 'ஒப்புக்கொள்ளப்பட்டது',
     consentWithdrawnBadge: 'திரும்பப் பெறப்பட்டது',
     consentPendingBadge: 'நிலுவையில்',
+    markAllRead: 'அனைத்தும் படித்ததாக குறி',
+    noAlertsTitle: 'அறிவிப்புகள் இல்லை',
+    noAlertsEmpty: 'படிக்காத அறிவிப்புகள் எதுவும் இல்லை.',
+    attendanceNoRecordsTitle: 'வருகை பதிவுகள் இல்லை',
+    attendanceNoRecordsBody:
+      'உங்கள் குழந்தையின் தினசரி பேருந்து ஏற்ற மற்றும் இறக்க வருகை பதிவுகள் இங்கே தோன்றும்.',
+    attendanceSummaryTotal: 'பயணங்கள்',
+    attendanceSummaryCompleted: 'ஏறிய / இறங்கியவை',
+    attendanceSummaryAbsent: 'விடுப்பு',
   },
 } as const;
 

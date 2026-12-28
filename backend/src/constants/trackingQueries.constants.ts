@@ -118,6 +118,7 @@ export const TRACKING_QUERIES = {
   TRIP_WITH_VEHICLE_AND_STOPS: `
     SELECT
       t.id AS tripId,
+      t.school_id AS schoolId,
       t.route_id AS routeId,
       t.vehicle_id AS vehicleId,
       t.status AS tripStatus,

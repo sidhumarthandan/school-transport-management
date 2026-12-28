@@ -17,10 +17,10 @@ import {
   ThemeToggle,
 } from '../components/ParentPrimitives';
 import { useParentTheme, useParentTranslation } from '../hooks/useParentUi';
+import { selectAlerts } from '../store/slices/parentAlertsSlice';
 import { selectTodayConfirmedLeaveForSelectedChild } from '../store/slices/parentLeaveRequestsSlice';
 import {
   fetchParentHome,
-  selectAlerts,
   selectEffectiveConnectivity,
   selectParentHomeStatus,
   selectSelectedChild,

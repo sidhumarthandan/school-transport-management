@@ -14,6 +14,13 @@ export const API_ENDPOINTS = {
     STOP_CHANGE_REQUESTS: '/api/parent/stop-change-requests',
     STOP_CHANGE_REQUEST_CANCEL: (requestId: number) =>
       `/api/parent/stop-change-requests/${requestId}/cancel`,
+    NOTIFICATIONS_ALERTS: '/api/parent/notifications/alerts',
+    NOTIFICATIONS_ALERT_READ: (alertId: number) =>
+      `/api/parent/notifications/alerts/${alertId}/read`,
+    NOTIFICATIONS_ALERTS_READ_ALL: '/api/parent/notifications/alerts/read-all',
+    NOTIFICATIONS_PREFERENCES: '/api/parent/notifications/preferences',
+    NOTIFICATIONS_DEVICE: '/api/parent/notifications/device',
+    ATTENDANCE: '/api/parent/attendance',
   },
 } as const;
 

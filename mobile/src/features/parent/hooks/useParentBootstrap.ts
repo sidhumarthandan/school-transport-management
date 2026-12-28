@@ -1,7 +1,16 @@
 import { useEffect } from 'react';
 import { useAppDispatch, useAppSelector } from '../../../store/hooks';
 import { useAuth } from '../../../store/authStore';
+import { useParentTranslation } from './useParentUi';
 import { parentTrackingSocket } from '../services/parentTrackingSocket';
+import {
+  clearParentAlerts,
+  fetchParentAlerts,
+} from '../store/slices/parentAlertsSlice';
+import {
+  clearParentAttendance,
+  fetchParentAttendance,
+} from '../store/slices/parentAttendanceSlice';
 import {
   fetchDpdpConsent,
   resetConsentState,
@@ -12,13 +21,14 @@ import {
   fetchLeaveRequests,
 } from '../store/slices/parentLeaveRequestsSlice';
 import {
-  clearParentStopChange,
-  fetchStopChangeRequests,
-} from '../store/slices/parentStopChangeSlice';
-import {
+  fetchNotificationPrefs,
   selectConnectivityOverride,
   setSelectedChildId,
 } from '../store/slices/parentPreferencesSlice';
+import {
+  clearParentStopChange,
+  fetchStopChangeRequests,
+} from '../store/slices/parentStopChangeSlice';
 import {
   applyWsLocationUpdate,
   applyWsStopArrived,
@@ -32,6 +42,7 @@ import {
 export function useParentBootstrap(): void {
   const dispatch = useAppDispatch();
   const { user } = useAuth();
+  const { setLanguage } = useParentTranslation();
   const consent = useAppSelector(selectConsentState);
   const selectedChild = useAppSelector(selectSelectedChild);
   const connectivityOverride = useAppSelector(selectConnectivityOverride);
@@ -40,6 +51,8 @@ export function useParentBootstrap(): void {
     if (!user?.id) {
       dispatch(resetConsentState());
       dispatch(clearParentTracking());
+      dispatch(clearParentAlerts());
+      dispatch(clearParentAttendance());
       dispatch(clearParentRequests());
       dispatch(clearParentStopChange());
       parentTrackingSocket.disconnect();
@@ -59,6 +72,8 @@ export function useParentBootstrap(): void {
     if (!isConsented) {
       parentTrackingSocket.disconnect();
       dispatch(clearParentTracking());
+      dispatch(clearParentAlerts());
+      dispatch(clearParentAttendance());
       dispatch(clearParentRequests());
       dispatch(clearParentStopChange());
       return;
@@ -73,20 +88,33 @@ export function useParentBootstrap(): void {
       })
       .catch(() => {});
 
+    void dispatch(fetchNotificationPrefs())
+      .unwrap()
+      .then((prefs) => {
+        if (prefs.preferredLanguage) {
+          setLanguage(prefs.preferredLanguage);
+        }
+      })
+      .catch(() => {});
+
     void dispatch(fetchLeaveRequests(undefined));
     void dispatch(fetchStopChangeRequests(undefined));
+    void dispatch(fetchParentAttendance(undefined));
 
     void parentTrackingSocket.connect({
       onConnectionChange: (connected) => dispatch(setSocketConnected(connected)),
       onLocationUpdate: (loc) => dispatch(applyWsLocationUpdate(loc)),
-      onStopArrived: (arrived) => dispatch(applyWsStopArrived(arrived)),
+      onStopArrived: (arrived) => {
+        dispatch(applyWsStopArrived(arrived));
+        void dispatch(fetchParentAlerts(undefined));
+      },
       onTripStatusChanged: (statusEv) => dispatch(applyWsTripStatusChanged(statusEv)),
     });
 
     return () => {
       parentTrackingSocket.disconnect();
     };
-  }, [dispatch, isConsented, user?.schoolName]);
+  }, [dispatch, isConsented, setLanguage, user?.schoolName]);
 
   useEffect(() => {
     if (!isConsented || connectivityOverride === 'offline') {

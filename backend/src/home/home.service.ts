@@ -2,9 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { RowDataPacket } from 'mysql2';
 import { getParentContact } from '../common/utils/parent-access.util';
 import { PARENT_HOME_LIMITS } from '../constants/api.constants';
-import { ALERT_TARGETS, TRIP_PRIORITY_ORDER, USER_ROLES } from '../constants/domain.constants';
+import { TRIP_PRIORITY_ORDER, USER_ROLES } from '../constants/domain.constants';
 import { PARENT_HOME_QUERIES } from '../constants/homeQueries.constants';
 import { DatabaseService } from '../database/database.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import {
   buildParentRouteStops,
   maskPhoneNumber,
@@ -43,7 +44,10 @@ interface ParentChildRow extends RowDataPacket {
 
 @Injectable()
 export class HomeService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly notificationsService: NotificationsService
+  ) {}
 
   async getAdminHome(schoolId: number) {
     const [tripStats] = await this.db.query<RowDataPacket[]>(
@@ -272,21 +276,21 @@ export class HomeService {
       };
     });
 
-    const [alerts, schoolRows] = await Promise.all([
-      this.db.query<RowDataPacket[]>(PARENT_HOME_QUERIES.PARENT_ALERTS, [
+    const [alertsData, schoolRows] = await Promise.all([
+      this.notificationsService.listParentAlerts(
+        parentId,
         schoolId,
-        ALERT_TARGETS.PARENT,
-        ALERT_TARGETS.ALL,
-        PARENT_HOME_LIMITS.RECENT_ALERTS,
-      ]),
+        undefined,
+        PARENT_HOME_LIMITS.RECENT_ALERTS
+      ),
       this.db.query<RowDataPacket[]>(PARENT_HOME_QUERIES.SCHOOL_EMERGENCY_PHONE, [schoolId]),
     ]);
 
     return {
       role: USER_ROLES.PARENT,
       children,
-      alerts,
-      unreadAlertsCount: alerts.length,
+      alerts: alertsData.alerts,
+      unreadAlertsCount: alertsData.unreadCount,
       emergencyPhone: schoolRows[0]?.emergencyPhone || '',
     };
   }

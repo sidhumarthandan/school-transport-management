@@ -8,6 +8,7 @@ import { RowDataPacket } from 'mysql2';
 import { z } from 'zod';
 import { AuthTokenPayload } from '../common/types/auth.types';
 import { parseZod } from '../common/utils/zod';
+import { AttendanceService } from '../attendance/attendance.service';
 import { DatabaseService } from '../database/database.service';
 
 const attendanceSchema = z.object({
@@ -49,7 +50,10 @@ export interface TripContextRow extends RowDataPacket {
 
 @Injectable()
 export class TransportService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly attendanceService: AttendanceService
+  ) {}
 
   private async resolveAssignedTrip(user: AuthTokenPayload): Promise<TripContextRow | null> {
     let whereClause = 't.school_id = ?';
@@ -247,6 +251,15 @@ export class TransportService {
       );
     }
 
+    await this.attendanceService
+      .recordAttendanceUpdate({
+        schoolId: user.schoolId,
+        studentId,
+        status: data.status,
+        markedBy: user.userId,
+      })
+      .catch(() => {});
+
     const roster = await this.loadRouteStudents(user.schoolId, Number(student.routeId));
     const updatedStudent = roster.students.find((s) => Number(s.id) === studentId) || null;
 
@@ -265,10 +278,21 @@ export class TransportService {
     }
 
     let updatedCount = 0;
+    let affectedStudentIds: number[] = [];
+    let bulkStatus: 'boarded' | 'dropped' = 'boarded';
+
     if (data.action === 'board_stop') {
       if (!data.stopId) {
         throw new BadRequestException('stopId is required for stop boarding.');
       }
+      const targetRows = await this.db.query<RowDataPacket[]>(
+        `SELECT id
+         FROM students
+         WHERE school_id = ? AND route_id = ? AND pickup_stop_id = ? AND boarding_status = 'pending'`,
+        [user.schoolId, trip.routeId, data.stopId]
+      );
+      affectedStudentIds = targetRows.map((r) => Number(r.id));
+
       const res = await this.db.execute(
         `UPDATE students
          SET boarding_status = 'boarded',
@@ -279,7 +303,16 @@ export class TransportService {
         [user.schoolId, trip.routeId, data.stopId]
       );
       updatedCount = res.affectedRows;
+      bulkStatus = 'boarded';
     } else {
+      const targetRows = await this.db.query<RowDataPacket[]>(
+        `SELECT id
+         FROM students
+         WHERE school_id = ? AND route_id = ? AND boarding_status = 'boarded'`,
+        [user.schoolId, trip.routeId]
+      );
+      affectedStudentIds = targetRows.map((r) => Number(r.id));
+
       const res = await this.db.execute(
         `UPDATE students
          SET boarding_status = 'dropped',
@@ -288,6 +321,18 @@ export class TransportService {
         [user.schoolId, trip.routeId]
       );
       updatedCount = res.affectedRows;
+      bulkStatus = 'dropped';
+    }
+
+    for (const affectedId of affectedStudentIds) {
+      await this.attendanceService
+        .recordAttendanceUpdate({
+          schoolId: user.schoolId,
+          studentId: affectedId,
+          status: bulkStatus,
+          markedBy: user.userId,
+        })
+        .catch(() => {});
     }
 
     const roster = await this.loadRouteStudents(user.schoolId, trip.routeId);

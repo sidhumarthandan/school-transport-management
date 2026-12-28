@@ -1,10 +1,9 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppDispatch, useAppSelector } from '../../../../store/hooks';
-import { useAuth } from '../../../../store/authStore';
 import {
   ParentHeaderBar,
   ParentScreenContainer,
@@ -12,14 +11,15 @@ import {
 } from '../../components/ParentPrimitives';
 import { useParentTheme, useParentTranslation } from '../../hooks/useParentUi';
 import {
-  fetchParentHome,
-  markAlertRead,
+  fetchParentAlerts,
+  markAlertReadThunk,
+  markAllAlertsReadThunk,
   selectAlerts,
-  selectParentHomeStatus,
+  selectAlertsMeta,
   selectUnreadAlertsCount,
-} from '../../store/slices/parentTrackingSlice';
+} from '../../store/slices/parentAlertsSlice';
 import { PARENT_RADIUS, ParentColors } from '../../theme/parentTheme';
-import { AlertCategory, ParentStackParamList } from '../../types/parent.types';
+import { AlertCategory, ParentAlertItem, ParentStackParamList } from '../../types/parent.types';
 
 type Nav = NativeStackNavigationProp<ParentStackParamList>;
 
@@ -34,22 +34,28 @@ const CATEGORY_ICON: Record<AlertCategory, keyof typeof Ionicons.glyphMap> = {
 export function AlertsScreen() {
   const navigation = useNavigation<Nav>();
   const dispatch = useAppDispatch();
-  const { user } = useAuth();
   const { t } = useParentTranslation();
   const { colors } = useParentTheme();
   const alerts = useAppSelector(selectAlerts);
   const unreadAlertsCount = useAppSelector(selectUnreadAlertsCount);
-  const { refreshing } = useAppSelector(selectParentHomeStatus);
+  const { loading, markingAll, error } = useAppSelector(selectAlertsMeta);
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
 
   const refresh = useCallback(() => {
-    void dispatch(fetchParentHome({ schoolName: user?.schoolName || '', isRefresh: true }));
-  }, [dispatch, user?.schoolName]);
+    void dispatch(fetchParentAlerts(undefined));
+  }, [dispatch]);
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
 
   const handleMarkAlertRead = useCallback(
-    (id: string) => {
-      dispatch(markAlertRead(id));
+    (alert: ParentAlertItem) => {
+      if (!alert.unread) return;
+      void dispatch(
+        markAlertReadThunk({ uiId: alert.id, backendId: alert.backendId })
+      );
     },
     [dispatch]
   );
@@ -60,27 +66,40 @@ export function AlertsScreen() {
   );
 
   return (
-    <ParentScreenContainer refreshing={refreshing} onRefresh={refresh}>
+    <ParentScreenContainer refreshing={loading} onRefresh={refresh}>
       <ParentHeaderBar title={t('alertsTitle')} />
 
-      {/* Filter Pills */}
-      <View style={styles.filterRow}>
-        <TouchableOpacity
-          onPress={() => setFilter('all')}
-          style={[styles.filterPill, filter === 'all' && styles.filterPillActive]}
-        >
-          <Text style={[styles.filterText, filter === 'all' && styles.filterTextActive]}>
-            {t('filterAll')} ({alerts.length})
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          onPress={() => setFilter('unread')}
-          style={[styles.filterPill, filter === 'unread' && styles.filterPillActive]}
-        >
-          <Text style={[styles.filterText, filter === 'unread' && styles.filterTextActive]}>
-            {t('filterUnread')} ({unreadAlertsCount})
-          </Text>
-        </TouchableOpacity>
+      {error ? <Text style={styles.errorText}>{error}</Text> : null}
+
+      {/* Filter Pills + Mark All Read */}
+      <View style={styles.toolbarRow}>
+        <View style={styles.filterRow}>
+          <TouchableOpacity
+            onPress={() => setFilter('all')}
+            style={[styles.filterPill, filter === 'all' && styles.filterPillActive]}
+          >
+            <Text style={[styles.filterText, filter === 'all' && styles.filterTextActive]}>
+              {t('filterAll')} ({alerts.length})
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => setFilter('unread')}
+            style={[styles.filterPill, filter === 'unread' && styles.filterPillActive]}
+          >
+            <Text style={[styles.filterText, filter === 'unread' && styles.filterTextActive]}>
+              {t('filterUnread')} ({unreadAlertsCount})
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {unreadAlertsCount > 0 ? (
+          <TouchableOpacity
+            disabled={markingAll}
+            onPress={() => void dispatch(markAllAlertsReadThunk())}
+          >
+            <Text style={styles.markAllText}>{t('markAllRead')}</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
 
       <View style={styles.list}>
@@ -103,7 +122,7 @@ export function AlertsScreen() {
               key={alert.id}
               activeOpacity={0.85}
               onPress={() => {
-                handleMarkAlertRead(alert.id);
+                handleMarkAlertRead(alert);
                 navigation.navigate('NotificationDetails', { alertId: alert.id });
               }}
               style={[styles.alertCard, alert.unread && styles.alertCardUnread]}
@@ -133,7 +152,9 @@ export function AlertsScreen() {
         {visibleAlerts.length === 0 ? (
           <View style={styles.emptyBox}>
             <Ionicons name="notifications-off-outline" size={28} color={colors.textMuted} />
-            <Text style={styles.emptyText}>No unread alerts right now.</Text>
+            <Text style={styles.emptyText}>
+              {filter === 'unread' ? t('noAlertsEmpty') : t('noAlertsTitle')}
+            </Text>
           </View>
         ) : null}
       </View>
@@ -143,7 +164,16 @@ export function AlertsScreen() {
 
 const createStyles = (colors: ParentColors) =>
   StyleSheet.create({
-    filterRow: { flexDirection: 'row', gap: 8, marginBottom: 14 },
+    toolbarRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+      marginBottom: 14,
+    },
+    filterRow: { flexDirection: 'row', gap: 8 },
+    markAllText: { fontSize: 12, fontWeight: '700', color: colors.brandAccent },
+    errorText: { fontSize: 13, fontWeight: '600', color: colors.error, marginBottom: 10 },
     filterPill: {
       paddingHorizontal: 14,
       paddingVertical: 8,

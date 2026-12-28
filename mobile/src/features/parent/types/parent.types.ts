@@ -78,6 +78,7 @@ export type AlertCategory = 'approaching' | 'boarding' | 'trip' | 'delay' | 'eme
 
 export interface ParentAlertItem {
   id: string;
+  backendId?: number;
   category: AlertCategory;
   severity: 'info' | 'warning' | 'critical';
   title: string;
@@ -92,6 +93,8 @@ export interface ParentAlertItem {
 export interface AttendanceHistoryItem {
   id: string;
   childId: number;
+  childName?: string;
+  attendanceDate?: string;
   dateLabel: string;
   busCode: string;
   direction: TripDirection;
@@ -100,6 +103,15 @@ export interface AttendanceHistoryItem {
   boardingTime: string;
   deboardingStatus: 'Dropped' | 'Pending' | 'N/A';
   deboardingTime: string;
+  absentReason?: string | null;
+}
+
+export interface AttendanceSummary {
+  total: number;
+  boarded: number;
+  dropped: number;
+  absent: number;
+  pending: number;
 }
 
 export type RequestType = 'leave' | 'pickup_change';

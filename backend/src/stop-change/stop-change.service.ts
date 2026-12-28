@@ -14,6 +14,8 @@ import {
   PARENT_HOME_LIMITS,
 } from '../constants/api.constants';
 import {
+  NOTIFICATION_CATEGORIES,
+  NOTIFICATION_SEVERITIES,
   STOP_CHANGE_CONSTRAINTS,
   TRANSPORT_REQUEST_STATUSES,
   TRANSPORT_REQUEST_TYPES,
@@ -21,6 +23,8 @@ import {
 } from '../constants/domain.constants';
 import { STOP_CHANGE_QUERIES } from '../constants/stopChangeQueries.constants';
 import { DatabaseService } from '../database/database.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { buildStopChangeReviewedCopy } from '../notifications/notification-templates';
 
 interface StopChangeRow extends RowDataPacket {
   id: number;
@@ -98,7 +102,10 @@ const ADMIN_STATUS_ORDER = [
 
 @Injectable()
 export class StopChangeService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly notificationsService: NotificationsService
+  ) {}
 
   private serializeStopChange(row: StopChangeRow) {
     return {
@@ -299,9 +306,36 @@ export class StopChangeService {
     ]);
 
     const updated = await this.findByIdForAdmin(requestId, schoolId);
+    const serialized = this.serializeStopChange(updated);
+
+    await this.notificationsService
+      .dispatchParentEvent({
+        schoolId,
+        userIds: [updated.parentId],
+        category: NOTIFICATION_CATEGORIES.TRIP,
+        severity:
+          data.decision === TRANSPORT_REQUEST_STATUSES.APPROVED
+            ? NOTIFICATION_SEVERITIES.INFO
+            : NOTIFICATION_SEVERITIES.WARNING,
+        copy: buildStopChangeReviewedCopy({
+          childName: updated.childName,
+          decision: data.decision,
+          effectiveDate: updated.effectiveDate,
+          temporaryStop: updated.temporaryStop || '',
+          adminRemarks: data.adminRemarks,
+        }),
+        studentId: updated.childId,
+        eventKey: `stop_change_review:${updated.id}:${data.decision}`,
+        data: {
+          screen: 'Requests',
+          childId: String(updated.childId),
+        },
+      })
+      .catch(() => {});
+
     return {
       message: PARENT_API_MESSAGES.ADMIN_STOP_CHANGE_REVIEW_SUCCESS,
-      request: this.serializeStopChange(updated),
+      request: serialized,
     };
   }
 }

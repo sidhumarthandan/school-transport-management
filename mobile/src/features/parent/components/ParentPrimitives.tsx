@@ -20,9 +20,14 @@ import {
   useParentTranslation,
 } from '../hooks/useParentUi';
 import {
+  selectConsentState,
+} from '../store/slices/parentConsentSlice';
+import {
   selectConnectivityOverride,
+  selectNotificationPrefs,
   setConnectivityOverride,
   setSelectedChildId,
+  updateNotificationPrefsThunk,
 } from '../store/slices/parentPreferencesSlice';
 import {
   selectChildrenList,
@@ -285,20 +290,35 @@ export function ParentEmptyState({
 }
 
 export function LanguageToggle() {
+  const dispatch = useAppDispatch();
   const { language, setLanguage } = useParentTranslation();
   const { colors } = useParentTheme();
+  const consent = useAppSelector(selectConsentState);
+  const notificationPrefs = useAppSelector(selectNotificationPrefs);
   const styles = useMemo(() => createStyles(colors), [colors]);
+
+  const handleSelectLanguage = (nextLang: 'en' | 'ta') => {
+    setLanguage(nextLang);
+    if (consent && !consent.requiresConsent) {
+      void dispatch(
+        updateNotificationPrefsThunk({
+          ...notificationPrefs,
+          preferredLanguage: nextLang,
+        })
+      );
+    }
+  };
 
   return (
     <View style={styles.langToggle} accessibilityRole="radiogroup" accessibilityLabel="Language selector">
       <TouchableOpacity
-        onPress={() => setLanguage('en')}
+        onPress={() => handleSelectLanguage('en')}
         style={[styles.langBtn, language === 'en' && styles.langBtnActive]}
       >
         <Text style={[styles.langText, language === 'en' && styles.langTextActive]}>EN</Text>
       </TouchableOpacity>
       <TouchableOpacity
-        onPress={() => setLanguage('ta')}
+        onPress={() => handleSelectLanguage('ta')}
         style={[styles.langBtn, language === 'ta' && styles.langBtnActive]}
       >
         <Text style={[styles.langText, language === 'ta' && styles.langTextActive]}>தமிழ்</Text>

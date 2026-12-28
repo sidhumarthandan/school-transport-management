@@ -17,7 +17,7 @@ import { useParentTheme, useParentTranslation } from '../../hooks/useParentUi';
 import {
   selectNotificationPrefs,
   setSelectedChildId,
-  toggleNotificationPref,
+  updateNotificationPrefsThunk,
 } from '../../store/slices/parentPreferencesSlice';
 import { selectChildrenList } from '../../store/slices/parentTrackingSlice';
 import { PARENT_RADIUS, ParentColors } from '../../theme/parentTheme';
@@ -29,7 +29,7 @@ export function ParentProfileScreen() {
   const navigation = useNavigation<Nav>();
   const dispatch = useAppDispatch();
   const { user, logout } = useAuth();
-  const { t } = useParentTranslation();
+  const { t, language } = useParentTranslation();
   const { colors } = useParentTheme();
   const childrenList = useAppSelector(selectChildrenList);
   const notificationPrefs = useAppSelector(selectNotificationPrefs);
@@ -114,7 +114,13 @@ export function ParentProfileScreen() {
             <Switch
               value={notificationPrefs[pref.key]}
               onValueChange={() => {
-                dispatch(toggleNotificationPref(pref.key));
+                void dispatch(
+                  updateNotificationPrefsThunk({
+                    ...notificationPrefs,
+                    [pref.key]: !notificationPrefs[pref.key],
+                    preferredLanguage: language,
+                  })
+                );
               }}
               trackColor={{ false: colors.border, true: colors.primaryBtnBg }}
               thumbColor={notificationPrefs[pref.key] ? colors.amber : colors.white}

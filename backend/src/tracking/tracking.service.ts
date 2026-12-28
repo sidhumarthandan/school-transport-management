@@ -18,6 +18,8 @@ import {
 } from '../constants/domain.constants';
 import { TRACKING_QUERIES } from '../constants/trackingQueries.constants';
 import { DatabaseService } from '../database/database.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { buildStopArrivedCopy } from '../notifications/notification-templates';
 import {
   buildParentRouteStops,
   maskPhoneNumber,
@@ -119,7 +121,10 @@ export interface SimulationPlan {
 
 @Injectable()
 export class TrackingService {
-  constructor(private readonly db: DatabaseService) {}
+  constructor(
+    private readonly db: DatabaseService,
+    private readonly notificationsService: NotificationsService
+  ) {}
 
   async verifyParentChildAccess(
     parentId: number,
@@ -486,6 +491,21 @@ export class TrackingService {
           nextStopId: nextStop?.id ?? null,
           nextStopName,
         };
+
+        await this.notificationsService
+          .dispatchStopArrivalToRouteParents({
+            schoolId: Number(trip.schoolId),
+            routeId: Number(trip.routeId),
+            stopId: activeStop.id,
+            tripId: input.tripId,
+            stopName: activeStop.name,
+            copy: buildStopArrivedCopy({
+              busCode: String(trip.busCode || ''),
+              stopName: activeStop.name,
+              nextStopName,
+            }),
+          })
+          .catch(() => {});
       }
     }
 

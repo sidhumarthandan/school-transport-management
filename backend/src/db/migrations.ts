@@ -236,5 +236,112 @@ export async function ensureSchemaUpgrades(db: Queryable): Promise<void> {
     );`
   );
 
+  await ensureColumn(
+    db,
+    'alerts',
+    'category',
+    "VARCHAR(32) NOT NULL DEFAULT 'trip' AFTER `role_target`"
+  );
+  await ensureColumn(db, 'alerts', 'student_id', 'INT NULL AFTER `category`');
+  await ensureColumn(db, 'alerts', 'route_id', 'INT NULL AFTER `student_id`');
+  await ensureColumn(db, 'alerts', 'trip_id', 'INT NULL AFTER `route_id`');
+  await ensureColumn(db, 'alerts', 'created_by', 'INT NULL AFTER `trip_id`');
+
+  await db.query(
+    `CREATE TABLE IF NOT EXISTS alert_recipients (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      school_id INT NOT NULL,
+      alert_id INT NOT NULL,
+      user_id INT NOT NULL,
+      is_read TINYINT(1) NOT NULL DEFAULT 0,
+      read_at DATETIME NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_alert_recipient (alert_id, user_id),
+      INDEX idx_alert_recipients_user (user_id, is_read),
+      CONSTRAINT fk_alert_recipients_school FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE,
+      CONSTRAINT fk_alert_recipients_alert FOREIGN KEY (alert_id) REFERENCES alerts(id) ON DELETE CASCADE,
+      CONSTRAINT fk_alert_recipients_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );`
+  );
+
+  await db.query(
+    `CREATE TABLE IF NOT EXISTS user_devices (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      school_id INT NOT NULL,
+      user_id INT NOT NULL,
+      push_token VARCHAR(512) NOT NULL,
+      platform ENUM('android', 'ios', 'web') NOT NULL DEFAULT 'android',
+      language ENUM('en', 'ta') NOT NULL DEFAULT 'en',
+      is_active TINYINT(1) NOT NULL DEFAULT 1,
+      last_seen_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_user_device_token (user_id, push_token(191)),
+      INDEX idx_user_devices_user (user_id, is_active),
+      CONSTRAINT fk_user_devices_school FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE,
+      CONSTRAINT fk_user_devices_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );`
+  );
+
+  await db.query(
+    `CREATE TABLE IF NOT EXISTS parent_notification_preferences (
+      user_id INT PRIMARY KEY,
+      school_id INT NOT NULL,
+      approaching_stop TINYINT(1) NOT NULL DEFAULT 1,
+      boarding_dropoff TINYINT(1) NOT NULL DEFAULT 1,
+      delays_emergencies TINYINT(1) NOT NULL DEFAULT 1,
+      offline_morning_reminder TINYINT(1) NOT NULL DEFAULT 1,
+      preferred_language ENUM('en', 'ta') NOT NULL DEFAULT 'en',
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      CONSTRAINT fk_parent_notif_prefs_school FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE,
+      CONSTRAINT fk_parent_notif_prefs_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );`
+  );
+
+  await db.query(
+    `CREATE TABLE IF NOT EXISTS notification_logs (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      school_id INT NOT NULL,
+      user_id INT NOT NULL,
+      alert_id INT NULL,
+      channel ENUM('push', 'in_app') NOT NULL DEFAULT 'push',
+      category VARCHAR(32) NOT NULL,
+      event_key VARCHAR(160) NULL,
+      status ENUM('sent', 'failed', 'skipped_consent', 'skipped_pref', 'skipped_no_token', 'skipped_unconfigured') NOT NULL,
+      provider_message_id VARCHAR(190) NULL,
+      error_message VARCHAR(255) NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_notification_event_user (event_key, user_id),
+      INDEX idx_notification_logs_school (school_id, id),
+      CONSTRAINT fk_notification_logs_school FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE,
+      CONSTRAINT fk_notification_logs_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+      CONSTRAINT fk_notification_logs_alert FOREIGN KEY (alert_id) REFERENCES alerts(id) ON DELETE SET NULL
+    );`
+  );
+
+  await db.query(
+    `CREATE TABLE IF NOT EXISTS student_attendance_logs (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      school_id INT NOT NULL,
+      student_id INT NOT NULL,
+      trip_id INT NULL,
+      route_id INT NOT NULL,
+      bus_code VARCHAR(32) NOT NULL DEFAULT '',
+      trip_type ENUM('morning_pickup', 'afternoon_drop') NOT NULL DEFAULT 'morning_pickup',
+      stop_name VARCHAR(160) NOT NULL DEFAULT '',
+      attendance_date DATE NOT NULL,
+      status ENUM('pending', 'boarded', 'dropped', 'absent') NOT NULL DEFAULT 'pending',
+      boarded_at DATETIME NULL,
+      dropped_at DATETIME NULL,
+      absent_reason VARCHAR(255) NULL,
+      marked_by INT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_student_attendance_day_trip (student_id, attendance_date, trip_type),
+      INDEX idx_attendance_student_date (student_id, attendance_date),
+      CONSTRAINT fk_attendance_logs_school FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE,
+      CONSTRAINT fk_attendance_logs_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+    );`
+  );
+
   await migrateLegacyUserRoles(db);
 }

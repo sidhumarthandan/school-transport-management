@@ -27,7 +27,7 @@ import {
   selectConsentLoading,
   selectConsentState,
 } from '../../features/parent/store/slices/parentConsentSlice';
-import { selectUnreadAlertsCount } from '../../features/parent/store/slices/parentTrackingSlice';
+import { selectUnreadAlertsCount } from '../../features/parent/store/slices/parentAlertsSlice';
 import { LiveTrackingScreen } from '../../features/parent/tracking/screens/LiveTrackingScreen';
 import { TripDetailsScreen } from '../../features/parent/trips/screens/TripDetailsScreen';
 import { ParentStackParamList } from '../../features/parent/types/parent.types';

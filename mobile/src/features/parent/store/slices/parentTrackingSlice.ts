@@ -2,7 +2,6 @@ import { createAsyncThunk, createSelector, createSlice, PayloadAction } from '@r
 import { PARENT_DEFAULTS } from '../../constants/parentConstants';
 import {
   buildEmergencyContacts,
-  buildInitialAttendance,
   formatGpsTimestamp,
   mapBackendAlerts,
   mapBackendChildren,
@@ -21,7 +20,6 @@ import {
   WsTripStatusEvent,
 } from '../../services/parentTrackingSocket';
 import {
-  AttendanceHistoryItem,
   ConnectivityMode,
   EmergencyContactItem,
   ParentAlertItem,
@@ -35,8 +33,6 @@ import {
 
 export interface ParentTrackingState {
   childrenList: ParentChildItem[];
-  alerts: ParentAlertItem[];
-  attendance: AttendanceHistoryItem[];
   emergencyContacts: EmergencyContactItem[];
   networkOffline: boolean;
   isSocketConnected: boolean;
@@ -47,8 +43,6 @@ export interface ParentTrackingState {
 
 const initialState: ParentTrackingState = {
   childrenList: [],
-  alerts: [],
-  attendance: [],
   emergencyContacts: buildEmergencyContacts(''),
   networkOffline: false,
   isSocketConnected: false,
@@ -120,12 +114,6 @@ const parentTrackingSlice = createSlice({
   name: 'parentTracking',
   initialState,
   reducers: {
-    markAlertRead(state, action: PayloadAction<string>) {
-      const target = state.alerts.find((item) => item.id === action.payload);
-      if (target) {
-        target.unread = false;
-      }
-    },
     setSocketConnected(state, action: PayloadAction<boolean>) {
       state.isSocketConnected = action.payload;
     },
@@ -207,8 +195,6 @@ const parentTrackingSlice = createSlice({
     },
     clearParentTracking(state) {
       state.childrenList = [];
-      state.alerts = [];
-      state.attendance = [];
       state.emergencyContacts = buildEmergencyContacts('');
       state.isSocketConnected = false;
       state.loading = false;
@@ -232,10 +218,6 @@ const parentTrackingSlice = createSlice({
         state.networkOffline = false;
         state.error = null;
         state.childrenList = action.payload.children;
-        state.alerts = action.payload.alerts;
-        if (state.attendance.length === 0) {
-          state.attendance = buildInitialAttendance(action.payload.children);
-        }
         state.emergencyContacts = action.payload.emergencyContacts;
       })
       .addCase(fetchParentHome.rejected, (state, action) => {
@@ -299,7 +281,6 @@ const parentTrackingSlice = createSlice({
 });
 
 export const {
-  markAlertRead,
   setSocketConnected,
   applyWsLocationUpdate,
   applyWsStopArrived,
@@ -339,17 +320,6 @@ export const selectEffectiveConnectivity = createSelector(
 export const selectIsSocketConnected = (state: {
   parentTracking: ParentTrackingState;
 }) => state.parentTracking.isSocketConnected;
-
-export const selectAlerts = (state: { parentTracking: ParentTrackingState }) =>
-  state.parentTracking.alerts;
-
-export const selectUnreadAlertsCount = createSelector([selectAlerts], (alerts) =>
-  alerts.filter((a) => a.unread).length
-);
-
-export const selectAttendance = (state: {
-  parentTracking: ParentTrackingState;
-}) => state.parentTracking.attendance;
 
 export const selectEmergencyContacts = (state: {
   parentTracking: ParentTrackingState;

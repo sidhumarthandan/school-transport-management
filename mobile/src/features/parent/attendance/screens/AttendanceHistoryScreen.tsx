@@ -1,30 +1,43 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { useAppSelector } from '../../../../store/hooks';
+import { useAppDispatch, useAppSelector } from '../../../../store/hooks';
 import {
   ChildSelectorBar,
+  ParentEmptyState,
   ParentHeaderBar,
   ParentScreenContainer,
   ParentStatusBadge,
 } from '../../components/ParentPrimitives';
 import { useParentTheme, useParentTranslation } from '../../hooks/useParentUi';
 import {
-  selectAttendance,
-  selectSelectedChild,
-} from '../../store/slices/parentTrackingSlice';
+  fetchParentAttendance,
+  selectAttendanceHistory,
+  selectAttendanceMeta,
+} from '../../store/slices/parentAttendanceSlice';
+import { selectSelectedChild } from '../../store/slices/parentTrackingSlice';
 import { PARENT_RADIUS, ParentColors } from '../../theme/parentTheme';
 
 type FilterType = 'all' | 'pickup' | 'dropoff';
 
 export function AttendanceHistoryScreen() {
   const navigation = useNavigation();
+  const dispatch = useAppDispatch();
   const { t } = useParentTranslation();
   const { colors } = useParentTheme();
   const selectedChild = useAppSelector(selectSelectedChild);
-  const attendance = useAppSelector(selectAttendance);
+  const attendance = useAppSelector(selectAttendanceHistory);
+  const { loading, error } = useAppSelector(selectAttendanceMeta);
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [filter, setFilter] = useState<FilterType>('all');
+
+  const refreshAttendance = useCallback(() => {
+    void dispatch(fetchParentAttendance(undefined));
+  }, [dispatch]);
+
+  useEffect(() => {
+    refreshAttendance();
+  }, [refreshAttendance]);
 
   const records = useMemo(() => {
     const childRecords = selectedChild
@@ -35,6 +48,18 @@ export function AttendanceHistoryScreen() {
     return childRecords;
   }, [attendance, filter, selectedChild]);
 
+  const childStats = useMemo(() => {
+    const completed = records.filter(
+      (r) => r.boardingStatus === 'Boarded' || r.deboardingStatus === 'Dropped'
+    ).length;
+    const absent = records.filter((r) => r.boardingStatus === 'Absent').length;
+    return {
+      total: records.length,
+      completed,
+      absent,
+    };
+  }, [records]);
+
   const filters: { key: FilterType; label: string }[] = [
     { key: 'all', label: t('filterAllTrips') },
     { key: 'pickup', label: t('filterPickup') },
@@ -42,9 +67,30 @@ export function AttendanceHistoryScreen() {
   ];
 
   return (
-    <ParentScreenContainer>
+    <ParentScreenContainer refreshing={loading} onRefresh={refreshAttendance}>
       <ParentHeaderBar title={t('attendanceTitle')} onBack={() => navigation.goBack()} />
       <ChildSelectorBar />
+      {error ? <Text style={styles.errorText}>{error}</Text> : null}
+
+      {/* Summary Tiles */}
+      <View style={styles.summaryRow}>
+        <View style={styles.summaryTile}>
+          <Text style={styles.summaryValue}>{childStats.total}</Text>
+          <Text style={styles.summaryLabel}>{t('attendanceSummaryTotal')}</Text>
+        </View>
+        <View style={styles.summaryTile}>
+          <Text style={[styles.summaryValue, { color: colors.success }]}>
+            {childStats.completed}
+          </Text>
+          <Text style={styles.summaryLabel}>{t('attendanceSummaryCompleted')}</Text>
+        </View>
+        <View style={styles.summaryTile}>
+          <Text style={[styles.summaryValue, { color: colors.error }]}>
+            {childStats.absent}
+          </Text>
+          <Text style={styles.summaryLabel}>{t('attendanceSummaryAbsent')}</Text>
+        </View>
+      </View>
 
       {/* Filter Pills */}
       <View style={styles.filterRow}>
@@ -102,8 +148,22 @@ export function AttendanceHistoryScreen() {
                 <Text style={styles.timeText}>{item.deboardingTime}</Text>
               </View>
             </View>
+
+            {item.absentReason ? (
+              <Text style={styles.reasonText}>Note: {item.absentReason}</Text>
+            ) : null}
           </View>
         ))}
+
+        {!loading && records.length === 0 ? (
+          <ParentEmptyState
+            icon="calendar-outline"
+            title={t('attendanceNoRecordsTitle')}
+            body={t('attendanceNoRecordsBody')}
+            actionLabel={t('refreshCta')}
+            onAction={refreshAttendance}
+          />
+        ) : null}
       </View>
     </ParentScreenContainer>
   );
@@ -111,6 +171,33 @@ export function AttendanceHistoryScreen() {
 
 const createStyles = (colors: ParentColors) =>
   StyleSheet.create({
+    summaryRow: {
+      flexDirection: 'row',
+      gap: 8,
+      marginBottom: 14,
+    },
+    summaryTile: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      borderRadius: PARENT_RADIUS.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingVertical: 10,
+      paddingHorizontal: 10,
+      alignItems: 'center',
+    },
+    summaryValue: {
+      fontSize: 18,
+      fontWeight: '800',
+      color: colors.heading,
+    },
+    summaryLabel: {
+      fontSize: 11,
+      fontWeight: '600',
+      color: colors.textMuted,
+      marginTop: 2,
+      textAlign: 'center',
+    },
     filterRow: {
       flexDirection: 'row',
       gap: 8,
@@ -157,4 +244,16 @@ const createStyles = (colors: ParentColors) =>
     statusLabel: { fontSize: 11, fontWeight: '700', color: colors.textMuted },
     badgeSpacer: { marginTop: 6, marginBottom: 4 },
     timeText: { fontSize: 12, fontWeight: '700', color: colors.text },
+    reasonText: {
+      fontSize: 12,
+      color: colors.error,
+      fontWeight: '600',
+      marginTop: 8,
+    },
+    errorText: {
+      fontSize: 13,
+      fontWeight: '600',
+      color: colors.error,
+      marginBottom: 10,
+    },
   });

@@ -38,15 +38,37 @@ export const ADMIN_STOP_CHANGE_ROUTES = {
   REVIEW: ':requestId/review',
 } as const;
 
+export const PARENT_NOTIFICATIONS_ROUTES = {
+  BASE: 'api/parent/notifications',
+  ALERTS: 'alerts',
+  ALERT_READ: 'alerts/:alertId/read',
+  ALERTS_READ_ALL: 'alerts/read-all',
+  PREFERENCES: 'preferences',
+  DEVICE: 'device',
+} as const;
+
+export const ADMIN_ANNOUNCEMENTS_ROUTES = {
+  BASE: 'api/admin/announcements',
+  LOGS: 'logs',
+} as const;
+
+export const PARENT_ATTENDANCE_ROUTES = {
+  BASE: 'api/parent/attendance',
+} as const;
+
 export const WS_ROUTES = {
   TRACKING: '/ws/tracking',
 } as const;
 
 export const PARENT_HOME_LIMITS = {
-  RECENT_ALERTS: 5,
+  RECENT_ALERTS: 10,
+  ALERTS_PAGE: 50,
+  ATTENDANCE_HISTORY: 40,
   TRIP_EVENTS: 20,
   LEAVE_REQUESTS: 50,
   STOP_CHANGE_REQUESTS: 50,
+  ADMIN_ANNOUNCEMENTS: 30,
+  ADMIN_NOTIFICATION_LOGS: 50,
 } as const;
 
 export const PARENT_API_MESSAGES = {
@@ -92,4 +114,19 @@ export const PARENT_API_MESSAGES = {
   STOP_CHANGE_ALREADY_PROCESSED: 'Only pending stop change requests can be modified',
   STOP_CHANGE_OVERLAP_EXISTS: 'An active stop change request already exists for this date',
   INVALID_REVIEW_DECISION: 'Decision must be approved or rejected',
+  ALERTS_LIST_SUCCESS: 'Parent alerts fetched successfully',
+  ALERT_MARKED_READ: 'Alert marked as read',
+  ALERTS_ALL_MARKED_READ: 'All alerts marked as read',
+  ALERT_NOT_FOUND: 'Alert not found for this parent',
+  INVALID_ALERT_ID: 'Invalid alertId parameter',
+  NOTIFICATION_PREFS_FETCHED: 'Notification preferences fetched successfully',
+  NOTIFICATION_PREFS_UPDATED: 'Notification preferences updated successfully',
+  INVALID_NOTIFICATION_PREFS: 'Invalid notification preferences payload',
+  DEVICE_REGISTERED: 'Push notification device registered successfully',
+  DEVICE_UNREGISTERED: 'Push notification device removed successfully',
+  INVALID_DEVICE_PAYLOAD: 'Invalid device token registration payload',
+  ADMIN_ANNOUNCEMENT_SENT: 'Announcement published to parents successfully',
+  INVALID_ANNOUNCEMENT_PAYLOAD: 'Invalid announcement details',
+  ATTENDANCE_LIST_SUCCESS: 'Attendance history fetched successfully',
+  INVALID_ATTENDANCE_QUERY: 'Invalid attendance filter parameters',
 } as const;

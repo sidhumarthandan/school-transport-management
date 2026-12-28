@@ -124,3 +124,51 @@ export const STOP_CHANGE_CONSTRAINTS = {
     TRANSPORT_REQUEST_STATUSES.REJECTED,
   ] as const,
 } as const;
+
+export const NOTIFICATION_CATEGORIES = {
+  APPROACHING: 'approaching',
+  BOARDING: 'boarding',
+  TRIP: 'trip',
+  DELAY: 'delay',
+  EMERGENCY: 'emergency',
+} as const;
+
+export const NOTIFICATION_SEVERITIES = {
+  INFO: 'info',
+  WARNING: 'warning',
+  CRITICAL: 'critical',
+} as const;
+
+export const NOTIFICATION_CHANNELS = {
+  PUSH: 'push',
+  IN_APP: 'in_app',
+} as const;
+
+export const NOTIFICATION_PLATFORMS = ['android', 'ios', 'web'] as const;
+export const SUPPORTED_LANGUAGES = ['en', 'ta'] as const;
+
+export const NOTIFICATION_DELIVERY_STATUSES = {
+  SENT: 'sent',
+  FAILED: 'failed',
+  SKIPPED_CONSENT: 'skipped_consent',
+  SKIPPED_PREF: 'skipped_pref',
+  SKIPPED_NO_TOKEN: 'skipped_no_token',
+  SKIPPED_UNCONFIGURED: 'skipped_unconfigured',
+} as const;
+
+export const FCM_CONFIG = {
+  OAUTH_TOKEN_URL: 'https://oauth2.googleapis.com/token',
+  MESSAGING_SCOPE: 'https://www.googleapis.com/auth/firebase.messaging',
+  MESSAGES_ENDPOINT: (projectId: string) =>
+    `https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`,
+  DEFAULT_TTL_SECONDS: '600s',
+  HIGH_PRIORITY_CHANNEL_ID: 'school_transport_urgent',
+  DEFAULT_CHANNEL_ID: 'school_transport_alerts',
+} as const;
+
+export const ATTENDANCE_FILTER_DIRECTIONS = ['all', 'pickup', 'dropoff'] as const;
+
+export const ATTENDANCE_TRIP_TYPES = {
+  MORNING_PICKUP: 'morning_pickup',
+  AFTERNOON_DROP: 'afternoon_drop',
+} as const;

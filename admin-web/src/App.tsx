@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Bus, Car, GraduationCap, LayoutDashboard, LogOut, MapPin, ShieldCheck, Users } from 'lucide-react';
+import { Bell, Bus, Car, GraduationCap, LayoutDashboard, LogOut, MapPin, ShieldCheck, Users } from 'lucide-react';
 import { apiFetch, AuthUser, tokenStore, VerificationInfo } from './api';
+import { AnnouncementsPage } from './components/announcements/AnnouncementsPage';
 import { AdminAuthView, ForceChangePasswordView } from './components/AuthPages';
 import { BusRoutesPage } from './components/bus-routes/BusRoutesPage';
 import { DashboardPage } from './components/DashboardPage';
@@ -9,7 +10,14 @@ import { StopChangeRequestsPage } from './components/stop-change/StopChangeReque
 import { StudentsPage } from './components/students/StudentsPage';
 import { UserManagementPage } from './components/UserManagementPage';
 
-type AdminTab = 'overview' | 'buses' | 'drivers' | 'students' | 'stop-changes' | 'users';
+type AdminTab =
+  | 'overview'
+  | 'buses'
+  | 'drivers'
+  | 'students'
+  | 'stop-changes'
+  | 'announcements'
+  | 'users';
 
 export function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -131,6 +139,13 @@ export function App() {
             Stop Change Requests
           </button>
           <button
+            className={`nav-item ${tab === 'announcements' ? 'active' : ''}`}
+            onClick={() => setTab('announcements')}
+          >
+            <Bell size={18} />
+            Announcements
+          </button>
+          <button
             className={`nav-item ${tab === 'users' ? 'active' : ''}`}
             onClick={() => setTab('users')}
           >
@@ -163,6 +178,8 @@ export function App() {
           <StudentsPage />
         ) : tab === 'stop-changes' ? (
           <StopChangeRequestsPage />
+        ) : tab === 'announcements' ? (
+          <AnnouncementsPage />
         ) : (
           <UserManagementPage currentUser={user} />
         )}

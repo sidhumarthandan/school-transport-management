@@ -7,7 +7,6 @@ import {
 } from '../constants/parentConstants';
 import {
   AlertCategory,
-  AttendanceHistoryItem,
   EmergencyContactItem,
   ParentAlertItem,
   ParentChildItem,
@@ -63,10 +62,15 @@ export interface BackendParentPayload {
   children: BackendParentChild[];
   alerts: {
     id: number;
+    category?: AlertCategory;
     title: string;
     message: string;
     severity: 'info' | 'warning' | 'critical';
+    childName?: string | null;
+    busCode?: string;
+    routeCode?: string | null;
     createdAt?: string;
+    isRead?: boolean;
   }[];
   unreadAlertsCount?: number;
   emergencyPhone: string;
@@ -82,7 +86,7 @@ export function formatGpsTimestamp(iso: string | null, gpsStatus: string | null)
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
-function formatAlertTime(iso?: string): string {
+export function formatAlertTime(iso?: string): string {
   if (!iso) return PARENT_DEFAULTS.DEFAULT_TIME_PLACEHOLDER;
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return PARENT_DEFAULTS.DEFAULT_TIME_PLACEHOLDER;
@@ -244,39 +248,16 @@ export function mapBackendAlerts(
 
   return rows.map((row, index) => ({
     id: `api-${row.id}`,
-    category: resolveAlertCategory(row.title, row.message),
+    backendId: row.id,
+    category: row.category || resolveAlertCategory(row.title, row.message),
     severity: row.severity || 'info',
     title: row.title,
     message: row.message,
-    childName: childLabel,
-    busCode: busLabel,
+    childName: row.childName || childLabel,
+    busCode: row.busCode || busLabel,
     tripLabel,
     eventTime: formatAlertTime(row.createdAt),
-    unread: index === 0,
-  }));
-}
-
-export function buildInitialAttendance(children: ParentChildItem[]): AttendanceHistoryItem[] {
-  return children.map((child) => ({
-    id: `att-${child.id}-today`,
-    childId: child.id,
-    dateLabel: PARENT_DEFAULTS.DEFAULT_TIME_PLACEHOLDER,
-    busCode: child.busCode,
-    direction: child.tripDirection,
-    stopName: child.pickupStopName,
-    boardingStatus:
-      child.boardingStatus === 'boarded' || child.boardingStatus === 'dropped'
-        ? 'Boarded'
-        : child.boardingStatus === 'absent'
-          ? 'Absent'
-          : 'Pending',
-    boardingTime:
-      child.boardingStatus === 'boarded' || child.boardingStatus === 'dropped'
-        ? child.morningPickupTime
-        : PARENT_DEFAULTS.EMPTY_LABEL,
-    deboardingStatus: child.boardingStatus === 'dropped' ? 'Dropped' : 'Pending',
-    deboardingTime:
-      child.boardingStatus === 'dropped' ? child.afternoonDropTime : PARENT_DEFAULTS.EMPTY_LABEL,
+    unread: row.isRead !== undefined ? !row.isRead : index === 0,
   }));
 }
 
