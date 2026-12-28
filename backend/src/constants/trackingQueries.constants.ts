@@ -123,9 +123,16 @@ export const TRACKING_QUERIES = {
       t.status AS tripStatus,
       t.next_stop_name AS nextStopName,
       t.delay_minutes AS delayMinutes,
-      v.bus_code AS busCode
+      v.bus_code AS busCode,
+      r.name AS routeName,
+      (
+        SELECT COUNT(*)
+        FROM students s
+        WHERE s.route_id = t.route_id OR s.vehicle_id = t.vehicle_id
+      ) AS studentCount
     FROM trips t
     JOIN vehicles v ON v.id = t.vehicle_id
+    JOIN routes r ON r.id = t.route_id
     WHERE t.id = ?
     LIMIT 1
   `,
@@ -166,9 +173,16 @@ export const TRACKING_QUERIES = {
   `,
 
   DEFAULT_SIMULATION_TRIP: `
-    SELECT id
-    FROM trips
-    ORDER BY FIELD(status, ?, ?, ?, ?), id DESC
+    SELECT t.id
+    FROM trips t
+    ORDER BY
+      EXISTS (
+        SELECT 1
+        FROM students s
+        WHERE s.route_id = t.route_id OR s.vehicle_id = t.vehicle_id
+      ) DESC,
+      FIELD(t.status, ?, ?, ?, ?),
+      t.id DESC
     LIMIT 1
   `,
 } as const;

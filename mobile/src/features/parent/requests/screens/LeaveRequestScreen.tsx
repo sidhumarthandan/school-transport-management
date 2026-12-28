@@ -1,49 +1,107 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { useAppDispatch, useAppSelector } from '../../../../store/hooks';
 import {
   ChildSelectorBar,
   ParentButton,
+  ParentEmptyState,
   ParentHeaderBar,
   ParentInput,
   ParentScreenContainer,
 } from '../../components/ParentPrimitives';
-import { useParent } from '../../store/ParentContext';
+import {
+  getTodayLocalIsoDate,
+  LEAVE_FORM_CONFIG,
+} from '../../constants/parentConstants';
+import { useParentTheme, useParentTranslation } from '../../hooks/useParentUi';
+import {
+  clearLeaveRequestsError,
+  createLeaveRequestThunk,
+  selectLeaveRequestsMeta,
+} from '../../store/slices/parentLeaveRequestsSlice';
+import { selectSelectedChild } from '../../store/slices/parentTrackingSlice';
 import { PARENT_RADIUS, ParentColors } from '../../theme/parentTheme';
 import { TripsAffected } from '../../types/parent.types';
 
-const TRIPS_OPTIONS: TripsAffected[] = ['Both', 'Morning Only', 'Afternoon Only'];
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
 export function LeaveRequestScreen() {
   const navigation = useNavigation();
-  const { t, colors, selectedChild, submitLeaveRequest } = useParent();
+  const dispatch = useAppDispatch();
+  const { t } = useParentTranslation();
+  const { colors } = useParentTheme();
+  const selectedChild = useAppSelector(selectSelectedChild);
+  const { submitting, error: apiError } = useAppSelector(selectLeaveRequestsMeta);
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  const [tripsAffected, setTripsAffected] = useState<TripsAffected>('Both');
-  const [startDate, setStartDate] = useState('2026-12-18');
-  const [endDate, setEndDate] = useState('2026-12-18');
+  const todayIso = useMemo(() => getTodayLocalIsoDate(), []);
+  const [tripsAffected, setTripsAffected] = useState<TripsAffected>(
+    LEAVE_FORM_CONFIG.TRIPS_OPTIONS[0]
+  );
+  const [startDate, setStartDate] = useState(todayIso);
+  const [endDate, setEndDate] = useState(todayIso);
   const [reason, setReason] = useState('');
-  const [errors, setErrors] = useState<{ startDate?: string; endDate?: string; reason?: string }>({});
+  const [errors, setErrors] = useState<{
+    startDate?: string;
+    endDate?: string;
+    reason?: string;
+  }>({});
 
-  const handleSubmit = () => {
+  useEffect(() => {
+    dispatch(clearLeaveRequestsError());
+    return () => {
+      dispatch(clearLeaveRequestsError());
+    };
+  }, [dispatch]);
+
+  const handleSubmit = async () => {
+    const trimmedStart = startDate.trim();
+    const trimmedEnd = endDate.trim();
+    const trimmedReason = reason.trim();
+
     const nextErrors: typeof errors = {};
-    if (!DATE_RE.test(startDate.trim())) nextErrors.startDate = 'Use YYYY-MM-DD format';
-    if (!DATE_RE.test(endDate.trim())) nextErrors.endDate = 'Use YYYY-MM-DD format';
-    if (reason.trim().length < 5) nextErrors.reason = 'Please enter a brief reason (min 5 characters)';
+    if (!LEAVE_FORM_CONFIG.DATE_REGEX.test(trimmedStart)) {
+      nextErrors.startDate = LEAVE_FORM_CONFIG.ERROR_DATE_FORMAT;
+    }
+    if (!LEAVE_FORM_CONFIG.DATE_REGEX.test(trimmedEnd)) {
+      nextErrors.endDate = LEAVE_FORM_CONFIG.ERROR_DATE_FORMAT;
+    } else if (!nextErrors.startDate && trimmedEnd < trimmedStart) {
+      nextErrors.endDate = LEAVE_FORM_CONFIG.ERROR_DATE_RANGE;
+    }
+    if (trimmedReason.length < LEAVE_FORM_CONFIG.REASON_MIN_LENGTH) {
+      nextErrors.reason = LEAVE_FORM_CONFIG.ERROR_REASON_MIN;
+    }
 
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0 || !selectedChild) return;
 
-    submitLeaveRequest({
-      childId: selectedChild.id,
-      tripsAffected,
-      startDate: startDate.trim(),
-      endDate: endDate.trim(),
-      reason,
-    });
-    navigation.goBack();
+    try {
+      await dispatch(
+        createLeaveRequestThunk({
+          childId: selectedChild.id,
+          tripsAffected,
+          startDate: trimmedStart,
+          endDate: trimmedEnd,
+          reason: trimmedReason,
+        })
+      ).unwrap();
+      navigation.goBack();
+    } catch {
+      // API error surfaced via Redux state
+    }
   };
+
+  if (!selectedChild) {
+    return (
+      <ParentScreenContainer>
+        <ParentHeaderBar title={t('leaveRequestTitle')} onBack={() => navigation.goBack()} />
+        <ParentEmptyState
+          icon="school-outline"
+          title={t('noChildrenTitle')}
+          body={t('noChildrenBody')}
+        />
+      </ParentScreenContainer>
+    );
+  }
 
   return (
     <ParentScreenContainer>
@@ -53,7 +111,7 @@ export function LeaveRequestScreen() {
       <View style={styles.formCard}>
         <Text style={styles.label}>{t('tripsAffected')}</Text>
         <View style={styles.pillRow}>
-          {TRIPS_OPTIONS.map((opt) => {
+          {LEAVE_FORM_CONFIG.TRIPS_OPTIONS.map((opt) => {
             const active = tripsAffected === opt;
             return (
               <TouchableOpacity
@@ -71,7 +129,7 @@ export function LeaveRequestScreen() {
           label={t('startDate')}
           value={startDate}
           onChangeText={setStartDate}
-          placeholder="2026-12-18"
+          placeholder={todayIso}
           errorText={errors.startDate}
         />
 
@@ -79,7 +137,7 @@ export function LeaveRequestScreen() {
           label={t('endDate')}
           value={endDate}
           onChangeText={setEndDate}
-          placeholder="2026-12-18"
+          placeholder={todayIso}
           errorText={errors.endDate}
         />
 
@@ -87,14 +145,18 @@ export function LeaveRequestScreen() {
           label={t('reasonLabel')}
           value={reason}
           onChangeText={setReason}
-          placeholder="e.g. Family function / medical appointment"
+          placeholder={LEAVE_FORM_CONFIG.REASON_PLACEHOLDER}
           multiline
           numberOfLines={3}
           style={styles.multilineInput}
           errorText={errors.reason}
         />
 
-        <ParentButton title={t('submitRequest')} onPress={handleSubmit} />
+        {apiError ? <Text style={styles.apiErrorText}>{apiError}</Text> : null}
+
+        <Text style={styles.instantNote}>{t('leaveInstantNote')}</Text>
+
+        <ParentButton title={t('submitRequest')} loading={submitting} onPress={handleSubmit} />
       </View>
     </ParentScreenContainer>
   );
@@ -138,5 +200,17 @@ const createStyles = (colors: ParentColors) =>
     multilineInput: {
       minHeight: 84,
       textAlignVertical: 'top',
+    },
+    apiErrorText: {
+      color: colors.error,
+      fontSize: 13,
+      fontWeight: '600',
+      marginBottom: 10,
+    },
+    instantNote: {
+      fontSize: 12,
+      lineHeight: 18,
+      color: colors.textMuted,
+      marginBottom: 12,
     },
   });

@@ -1,4 +1,4 @@
-import { OnModuleDestroy } from '@nestjs/common';
+import { Logger, OnModuleDestroy } from '@nestjs/common';
 import {
   OnGatewayConnection,
   OnGatewayDisconnect,
@@ -42,6 +42,7 @@ const subscribeMessageSchema = z.object({
 export class TrackingGateway
   implements OnGatewayConnection, OnGatewayDisconnect, OnModuleDestroy
 {
+  private readonly logger = new Logger(TrackingGateway.name);
   private readonly activeClients = new Set<AuthenticatedSocket>();
   private syncTimer: NodeJS.Timeout | null = null;
 
@@ -108,6 +109,7 @@ export class TrackingGateway
       client.user = decoded;
       client.subscriptions = new Map();
       this.activeClients.add(client);
+      this.logger.log(`Parent WS connected userId=${decoded.userId}`);
 
       if (!this.syncTimer) {
         this.syncTimer = setInterval(() => {
@@ -186,6 +188,9 @@ export class TrackingGateway
         tripId: access.tripId,
         message: PARENT_API_MESSAGES.WS_SUBSCRIBED,
       });
+      this.logger.log(
+        `Parent WS subscribed userId=${client.user.userId} childId=${childId} tripId=${access.tripId}`
+      );
     } catch (err) {
       this.sendSocketJson(client, WS_EVENTS.ERROR, {
         message: err instanceof Error ? err.message : PARENT_API_MESSAGES.WS_INVALID_MESSAGE,

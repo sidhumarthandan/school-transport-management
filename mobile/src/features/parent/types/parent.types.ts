@@ -103,17 +103,20 @@ export interface AttendanceHistoryItem {
 }
 
 export type RequestType = 'leave' | 'pickup_change';
-export type RequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+export type RequestStatus = 'PENDING' | 'CONFIRMED' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
 export type TripsAffected = 'Both' | 'Morning Only' | 'Afternoon Only';
 
 export interface TransportRequestItem {
   id: string;
+  backendId?: number;
   childId: number;
   childName: string;
   type: RequestType;
   status: RequestStatus;
   tripsAffected: TripsAffected;
   dateLabel: string;
+  startDate?: string;
+  endDate?: string;
   reason: string;
   temporaryStop?: string;
   authorizedReceiver?: string;
@@ -138,6 +141,32 @@ export interface NotificationPreferences {
   offlineMorningReminder: boolean;
 }
 
+export type ConsentStatus = 'pending' | 'accepted' | 'withdrawn';
+
+export interface ConsentAuditItem {
+  id: number;
+  action: 'accepted' | 'withdrawn';
+  consentVersion: string;
+  details: string;
+  createdAt: string;
+}
+
+export interface DpdpConsentState {
+  status: ConsentStatus;
+  consentVersion: string;
+  currentVersion: string;
+  requiresConsent: boolean;
+  allowLiveTracking: boolean;
+  allowAttendanceAlerts: boolean;
+  allowNotifications: boolean;
+  acceptedAt: string | null;
+  withdrawnAt: string | null;
+  schoolName: string;
+  campusName: string;
+  grievancePhone: string;
+  history: ConsentAuditItem[];
+}
+
 export type ParentStackParamList = {
   ParentTabs: { screen?: 'Home' | 'TrackBus' | 'Alerts' | 'Profile' } | undefined;
   ChildTransportDetails: { childId?: number } | undefined;
@@ -148,4 +177,5 @@ export type ParentStackParamList = {
   LeaveRequest: { childId?: number } | undefined;
   PickupDropChange: { childId?: number } | undefined;
   EmergencyContacts: undefined;
+  SecurityConsent: undefined;
 };

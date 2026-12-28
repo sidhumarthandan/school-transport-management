@@ -1,6 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { RowDataPacket } from 'mysql2';
 import {
+  getParentContact,
+  verifyParentChildOwnership,
+} from '../common/utils/parent-access.util';
+import {
   PARENT_API_MESSAGES,
   PARENT_HOME_LIMITS,
 } from '../constants/api.constants';
@@ -12,7 +16,6 @@ import {
   TRIP_PRIORITY_ORDER,
   TRIP_STATUSES,
 } from '../constants/domain.constants';
-import { PARENT_HOME_QUERIES } from '../constants/homeQueries.constants';
 import { TRACKING_QUERIES } from '../constants/trackingQueries.constants';
 import { DatabaseService } from '../database/database.service';
 import {
@@ -106,27 +109,24 @@ export interface SimulationWaypoint {
   heading: number;
 }
 
+export interface SimulationPlan {
+  tripId: number;
+  busCode: string;
+  routeName: string;
+  studentCount: number;
+  waypoints: SimulationWaypoint[];
+}
+
 @Injectable()
 export class TrackingService {
   constructor(private readonly db: DatabaseService) {}
-
-  private async getParentContact(parentId: number): Promise<{ email: string; phone: string }> {
-    const [parentUser] = await this.db.query<RowDataPacket[]>(
-      PARENT_HOME_QUERIES.PARENT_USER_CONTACT,
-      [parentId]
-    );
-    return {
-      email: parentUser?.email || '',
-      phone: parentUser?.phone || '',
-    };
-  }
 
   async verifyParentChildAccess(
     parentId: number,
     schoolId: number,
     childId: number
   ): Promise<{ childId: number; routeId: number; tripId: number | null }> {
-    const { email, phone } = await this.getParentContact(parentId);
+    const { email, phone } = await getParentContact(this.db, parentId);
     const rows = await this.db.query<TrackingSnapshotRow[]>(
       TRACKING_QUERIES.CHILD_TRACKING_SNAPSHOT,
       [childId, schoolId, parentId, email, email, phone, phone, ...TRIP_PRIORITY_ORDER]
@@ -145,7 +145,7 @@ export class TrackingService {
   }
 
   async getChildTrackingData(parentId: number, schoolId: number, childId: number) {
-    const { email, phone } = await this.getParentContact(parentId);
+    const { email, phone } = await getParentContact(this.db, parentId);
     const rows = await this.db.query<TrackingSnapshotRow[]>(
       TRACKING_QUERIES.CHILD_TRACKING_SNAPSHOT,
       [childId, schoolId, parentId, email, email, phone, phone, ...TRIP_PRIORITY_ORDER]
@@ -216,15 +216,10 @@ export class TrackingService {
     childId: number,
     tripId?: number
   ) {
-    const { email, phone } = await this.getParentContact(parentId);
-    const ownershipRows = await this.db.query<RowDataPacket[]>(
-      TRACKING_QUERIES.VERIFY_CHILD_OWNERSHIP,
-      [childId, schoolId, parentId, email, email, phone, phone]
-    );
-    const ownership = ownershipRows[0];
-    if (!ownership) {
-      throw new NotFoundException(PARENT_API_MESSAGES.CHILD_NOT_FOUND);
-    }
+    const {
+      ownership,
+      contact: { email, phone },
+    } = await verifyParentChildOwnership(this.db, parentId, schoolId, childId);
 
     const tripFilter = tripId ?? null;
     const tripRows = await this.db.query<TripDetailRow[]>(
@@ -316,18 +311,23 @@ export class TrackingService {
   }
 
   async prepareTripSimulation(tripId: number): Promise<SimulationWaypoint[]> {
+    const plan = await this.prepareTripSimulationPlan(tripId);
+    return plan ? plan.waypoints : [];
+  }
+
+  async prepareTripSimulationPlan(tripId: number): Promise<SimulationPlan | null> {
     const tripRows = await this.db.query<RowDataPacket[]>(
       TRACKING_QUERIES.TRIP_WITH_VEHICLE_AND_STOPS,
       [tripId]
     );
     const trip = tripRows[0];
-    if (!trip) return [];
+    if (!trip) return null;
 
     const stops = (await this.db.query<RowDataPacket[]>(
       TRACKING_QUERIES.ROUTE_STOPS_WITH_COORDS,
       [trip.routeId]
     )) as RouteStopRecord[];
-    if (stops.length === 0) return [];
+    if (stops.length === 0) return null;
 
     await this.db.execute(TRACKING_QUERIES.UPDATE_TRIP_STATUS_AND_NEXT_STOP, [
       TRIP_STATUSES.IN_PROGRESS,
@@ -386,7 +386,13 @@ export class TrackingService {
       });
     }
 
-    return waypoints;
+    return {
+      tripId,
+      busCode: String(trip.busCode || ''),
+      routeName: String(trip.routeName || ''),
+      studentCount: Number(trip.studentCount || 0),
+      waypoints,
+    };
   }
 
   async processBusLocationUpdate(

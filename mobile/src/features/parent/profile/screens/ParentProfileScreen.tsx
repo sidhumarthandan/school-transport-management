@@ -3,6 +3,7 @@ import { StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
+import { useAppDispatch, useAppSelector } from '../../../../store/hooks';
 import { useAuth } from '../../../../store/authStore';
 import {
   LanguageToggle,
@@ -12,7 +13,13 @@ import {
   ParentStatusBadge,
   ThemeToggle,
 } from '../../components/ParentPrimitives';
-import { useParent } from '../../store/ParentContext';
+import { useParentTheme, useParentTranslation } from '../../hooks/useParentUi';
+import {
+  selectNotificationPrefs,
+  setSelectedChildId,
+  toggleNotificationPref,
+} from '../../store/slices/parentPreferencesSlice';
+import { selectChildrenList } from '../../store/slices/parentTrackingSlice';
 import { PARENT_RADIUS, ParentColors } from '../../theme/parentTheme';
 import { NotificationPreferences, ParentStackParamList } from '../../types/parent.types';
 
@@ -20,15 +27,12 @@ type Nav = NativeStackNavigationProp<ParentStackParamList>;
 
 export function ParentProfileScreen() {
   const navigation = useNavigation<Nav>();
+  const dispatch = useAppDispatch();
   const { user, logout } = useAuth();
-  const {
-    t,
-    colors,
-    childrenList,
-    setSelectedChildId,
-    notificationPrefs,
-    toggleNotificationPref,
-  } = useParent();
+  const { t } = useParentTranslation();
+  const { colors } = useParentTheme();
+  const childrenList = useAppSelector(selectChildrenList);
+  const notificationPrefs = useAppSelector(selectNotificationPrefs);
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const prefRows: { key: keyof NotificationPreferences; label: string }[] = [
@@ -73,7 +77,7 @@ export function ParentProfileScreen() {
             key={child.id}
             activeOpacity={0.8}
             onPress={() => {
-              setSelectedChildId(child.id);
+              dispatch(setSelectedChildId(child.id));
               navigation.navigate('ChildTransportDetails', { childId: child.id });
             }}
             style={styles.navRow}
@@ -109,7 +113,9 @@ export function ParentProfileScreen() {
             <Text style={styles.switchLabel}>{pref.label}</Text>
             <Switch
               value={notificationPrefs[pref.key]}
-              onValueChange={() => toggleNotificationPref(pref.key)}
+              onValueChange={() => {
+                dispatch(toggleNotificationPref(pref.key));
+              }}
               trackColor={{ false: colors.border, true: colors.primaryBtnBg }}
               thumbColor={notificationPrefs[pref.key] ? colors.amber : colors.white}
             />
@@ -135,6 +141,15 @@ export function ParentProfileScreen() {
         >
           <Ionicons name="call-outline" size={18} color={colors.error} />
           <Text style={styles.shortcutText}>{t('actionEmergency')}</Text>
+          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.navRow}
+          onPress={() => navigation.navigate('SecurityConsent')}
+        >
+          <Ionicons name="shield-checkmark-outline" size={18} color={colors.success} />
+          <Text style={styles.shortcutText}>{t('securityConsentShortcut')}</Text>
           <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
         </TouchableOpacity>
       </View>

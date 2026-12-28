@@ -123,10 +123,20 @@ CREATE TABLE IF NOT EXISTS transport_requests (
   parent_id INT NOT NULL,
   student_id INT NOT NULL,
   request_type ENUM('leave', 'pickup_change') NOT NULL,
-  status ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
+  trips_affected ENUM('Both', 'Morning Only', 'Afternoon Only') NOT NULL DEFAULT 'Both',
+  temporary_stop VARCHAR(160) NULL,
+  authorized_receiver VARCHAR(160) NULL,
+  status ENUM('pending', 'confirmed', 'approved', 'rejected', 'cancelled') NOT NULL DEFAULT 'pending',
   reason VARCHAR(255) NOT NULL,
+  admin_remarks VARCHAR(255) NULL,
+  reviewed_by INT NULL,
+  reviewed_at DATETIME NULL,
   effective_date DATE NOT NULL,
+  start_date DATE NULL,
+  end_date DATE NULL,
+  cancelled_at DATETIME NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_transport_requests_lookup (school_id, parent_id, request_type, student_id),
   CONSTRAINT fk_requests_school FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE,
   CONSTRAINT fk_requests_parent FOREIGN KEY (parent_id) REFERENCES users(id) ON DELETE CASCADE,
   CONSTRAINT fk_requests_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
@@ -181,4 +191,33 @@ CREATE TABLE IF NOT EXISTS driver_profiles (
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_driver_profiles_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
   CONSTRAINT fk_driver_profiles_school FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS parental_consents (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  school_id INT NOT NULL,
+  parent_id INT NOT NULL UNIQUE,
+  consent_version VARCHAR(32) NOT NULL DEFAULT '2025.1',
+  status ENUM('pending', 'accepted', 'withdrawn') NOT NULL DEFAULT 'pending',
+  allow_live_tracking TINYINT(1) NOT NULL DEFAULT 1,
+  allow_attendance_alerts TINYINT(1) NOT NULL DEFAULT 1,
+  allow_notifications TINYINT(1) NOT NULL DEFAULT 1,
+  accepted_at DATETIME NULL,
+  withdrawn_at DATETIME NULL,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_consents_school FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE,
+  CONSTRAINT fk_consents_parent FOREIGN KEY (parent_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS parental_consent_logs (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  school_id INT NOT NULL,
+  parent_id INT NOT NULL,
+  action ENUM('accepted', 'withdrawn') NOT NULL,
+  consent_version VARCHAR(32) NOT NULL,
+  details VARCHAR(255) NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_consent_logs_parent (parent_id),
+  CONSTRAINT fk_consent_logs_school FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE,
+  CONSTRAINT fk_consent_logs_parent FOREIGN KEY (parent_id) REFERENCES users(id) ON DELETE CASCADE
 );

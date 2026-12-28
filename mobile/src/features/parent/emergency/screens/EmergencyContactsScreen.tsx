@@ -2,18 +2,22 @@ import React, { useMemo } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
+import { useAppSelector } from '../../../../store/hooks';
 import {
   ParentButton,
   ParentHeaderBar,
   ParentScreenContainer,
   ParentStatusBadge,
 } from '../../components/ParentPrimitives';
-import { useParent } from '../../store/ParentContext';
+import { useParentTheme, useParentTranslation } from '../../hooks/useParentUi';
+import { selectEmergencyContacts } from '../../store/slices/parentTrackingSlice';
 import { PARENT_RADIUS, ParentColors } from '../../theme/parentTheme';
 
 export function EmergencyContactsScreen() {
   const navigation = useNavigation();
-  const { t, colors, emergencyContacts } = useParent();
+  const { t } = useParentTranslation();
+  const { colors } = useParentTheme();
+  const emergencyContacts = useAppSelector(selectEmergencyContacts);
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const callPhone = (phone: string) => {

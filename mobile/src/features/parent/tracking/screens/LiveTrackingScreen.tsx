@@ -3,8 +3,11 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
+import { useAppDispatch, useAppSelector } from '../../../../store/hooks';
+import { useAuth } from '../../../../store/authStore';
 import { BusMap } from '../../components/BusMap';
 import {
+  ActiveLeaveBanner,
   ChildSelectorBar,
   FreshnessBanner,
   ParentButton,
@@ -13,7 +16,16 @@ import {
   ParentScreenContainer,
   ParentStatusBadge,
 } from '../../components/ParentPrimitives';
-import { useParent } from '../../store/ParentContext';
+import { useParentTheme, useParentTranslation } from '../../hooks/useParentUi';
+import { selectTodayConfirmedLeaveForSelectedChild } from '../../store/slices/parentLeaveRequestsSlice';
+import { selectConnectivityOverride } from '../../store/slices/parentPreferencesSlice';
+import {
+  fetchChildTracking,
+  fetchParentHome,
+  selectEffectiveConnectivity,
+  selectIsSocketConnected,
+  selectSelectedChild,
+} from '../../store/slices/parentTrackingSlice';
 import { PARENT_RADIUS, ParentColors } from '../../theme/parentTheme';
 import { ParentStackParamList } from '../../types/parent.types';
 
@@ -21,36 +33,50 @@ type Nav = NativeStackNavigationProp<ParentStackParamList>;
 
 export function LiveTrackingScreen() {
   const navigation = useNavigation<Nav>();
-  const {
-    t,
-    colors,
-    selectedChild,
-    effectiveConnectivity,
-    isSocketConnected,
-    refreshChildTracking,
-    refresh,
-  } = useParent();
+  const dispatch = useAppDispatch();
+  const { user } = useAuth();
+  const { t } = useParentTranslation();
+  const { colors } = useParentTheme();
+  const selectedChild = useAppSelector(selectSelectedChild);
+  const todayLeave = useAppSelector(selectTodayConfirmedLeaveForSelectedChild);
+  const connectivityOverride = useAppSelector(selectConnectivityOverride);
+  const effectiveConnectivity = useAppSelector(selectEffectiveConnectivity);
+  const isSocketConnected = useAppSelector(selectIsSocketConnected);
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [trackingRefreshing, setTrackingRefreshing] = useState(false);
 
   useEffect(() => {
     if (selectedChild?.id) {
-      void refreshChildTracking(selectedChild.id);
+      void dispatch(fetchChildTracking(selectedChild.id));
     }
-  }, [selectedChild?.id, refreshChildTracking]);
+  }, [dispatch, selectedChild?.id]);
+
+  useEffect(() => {
+    if (!selectedChild?.id || isSocketConnected || connectivityOverride === 'offline') {
+      return;
+    }
+
+    const timer = setInterval(() => {
+      void dispatch(fetchChildTracking(selectedChild.id));
+    }, 4000);
+
+    return () => {
+      clearInterval(timer);
+    };
+  }, [dispatch, selectedChild?.id, isSocketConnected, connectivityOverride]);
 
   const handleRefresh = useCallback(async () => {
     setTrackingRefreshing(true);
     try {
       if (selectedChild?.id) {
-        await refreshChildTracking(selectedChild.id);
+        await dispatch(fetchChildTracking(selectedChild.id));
       } else {
-        await refresh();
+        await dispatch(fetchParentHome({ schoolName: user?.schoolName || '', isRefresh: true }));
       }
     } finally {
       setTrackingRefreshing(false);
     }
-  }, [selectedChild?.id, refreshChildTracking, refresh]);
+  }, [dispatch, selectedChild?.id, user?.schoolName]);
 
   if (!selectedChild) {
     return (
@@ -80,6 +106,14 @@ export function LiveTrackingScreen() {
         lastUpdatedLabel={selectedChild.lastGpsAtLabel}
         showModePreview
       />
+
+      {todayLeave ? (
+        <ActiveLeaveBanner
+          leave={todayLeave}
+          stopName={selectedChild.pickupStopName}
+          onManage={() => navigation.navigate('Requests', { childId: selectedChild.id })}
+        />
+      ) : null}
 
       <BusMap
         stops={selectedChild.stops}

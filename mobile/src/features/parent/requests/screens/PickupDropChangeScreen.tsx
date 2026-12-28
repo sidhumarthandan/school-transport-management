@@ -1,27 +1,43 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { useAppDispatch, useAppSelector } from '../../../../store/hooks';
 import {
   ChildSelectorBar,
   ParentButton,
+  ParentEmptyState,
   ParentHeaderBar,
   ParentInput,
   ParentScreenContainer,
 } from '../../components/ParentPrimitives';
-import { useParent } from '../../store/ParentContext';
+import {
+  getTodayLocalIsoDate,
+  STOP_CHANGE_FORM_CONFIG,
+} from '../../constants/parentConstants';
+import { useParentTheme, useParentTranslation } from '../../hooks/useParentUi';
+import {
+  clearStopChangeError,
+  createStopChangeRequestThunk,
+  selectStopChangeMeta,
+} from '../../store/slices/parentStopChangeSlice';
+import { selectSelectedChild } from '../../store/slices/parentTrackingSlice';
 import { PARENT_RADIUS, ParentColors } from '../../theme/parentTheme';
 import { TripsAffected } from '../../types/parent.types';
 
-const TRIPS_OPTIONS: TripsAffected[] = ['Both', 'Morning Only', 'Afternoon Only'];
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
 export function PickupDropChangeScreen() {
   const navigation = useNavigation();
-  const { t, colors, selectedChild, submitPickupDropRequest } = useParent();
+  const dispatch = useAppDispatch();
+  const { t } = useParentTranslation();
+  const { colors } = useParentTheme();
+  const selectedChild = useAppSelector(selectSelectedChild);
+  const { submitting, error: apiError } = useAppSelector(selectStopChangeMeta);
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  const [tripsAffected, setTripsAffected] = useState<TripsAffected>('Morning Only');
-  const [effectiveDate, setEffectiveDate] = useState('2026-12-18');
+  const todayIso = useMemo(() => getTodayLocalIsoDate(), []);
+  const [tripsAffected, setTripsAffected] = useState<TripsAffected>(
+    STOP_CHANGE_FORM_CONFIG.DEFAULT_TRIP
+  );
+  const [effectiveDate, setEffectiveDate] = useState(todayIso);
   const [temporaryStop, setTemporaryStop] = useState('');
   const [authorizedReceiver, setAuthorizedReceiver] = useState('');
   const [reason, setReason] = useState('');
@@ -32,28 +48,65 @@ export function PickupDropChangeScreen() {
     reason?: string;
   }>({});
 
-  const handleSubmit = () => {
+  useEffect(() => {
+    dispatch(clearStopChangeError());
+    return () => {
+      dispatch(clearStopChangeError());
+    };
+  }, [dispatch]);
+
+  const handleSubmit = async () => {
+    const trimmedDate = effectiveDate.trim();
+    const trimmedStop = temporaryStop.trim();
+    const trimmedReceiver = authorizedReceiver.trim();
+    const trimmedReason = reason.trim();
+
     const nextErrors: typeof errors = {};
-    if (!DATE_RE.test(effectiveDate.trim())) nextErrors.effectiveDate = 'Use YYYY-MM-DD format';
-    if (temporaryStop.trim().length < 3) nextErrors.temporaryStop = 'Enter the temporary stop name';
-    if (authorizedReceiver.trim().length < 4) {
-      nextErrors.authorizedReceiver = 'Enter authorized receiver name and phone';
+    if (!STOP_CHANGE_FORM_CONFIG.DATE_REGEX.test(trimmedDate)) {
+      nextErrors.effectiveDate = STOP_CHANGE_FORM_CONFIG.ERROR_DATE_FORMAT;
     }
-    if (reason.trim().length < 5) nextErrors.reason = 'Please enter a brief reason';
+    if (trimmedStop.length < STOP_CHANGE_FORM_CONFIG.TEMP_STOP_MIN_LENGTH) {
+      nextErrors.temporaryStop = STOP_CHANGE_FORM_CONFIG.ERROR_TEMP_STOP_MIN;
+    }
+    if (trimmedReceiver.length < STOP_CHANGE_FORM_CONFIG.RECEIVER_MIN_LENGTH) {
+      nextErrors.authorizedReceiver = STOP_CHANGE_FORM_CONFIG.ERROR_RECEIVER_MIN;
+    }
+    if (trimmedReason.length < STOP_CHANGE_FORM_CONFIG.REASON_MIN_LENGTH) {
+      nextErrors.reason = STOP_CHANGE_FORM_CONFIG.ERROR_REASON_MIN;
+    }
 
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0 || !selectedChild) return;
 
-    submitPickupDropRequest({
-      childId: selectedChild.id,
-      tripsAffected,
-      effectiveDate: effectiveDate.trim(),
-      temporaryStop,
-      authorizedReceiver,
-      reason,
-    });
-    navigation.goBack();
+    try {
+      await dispatch(
+        createStopChangeRequestThunk({
+          childId: selectedChild.id,
+          tripsAffected,
+          effectiveDate: trimmedDate,
+          temporaryStop: trimmedStop,
+          authorizedReceiver: trimmedReceiver,
+          reason: trimmedReason,
+        })
+      ).unwrap();
+      navigation.goBack();
+    } catch {
+      // API error surfaced via Redux state
+    }
   };
+
+  if (!selectedChild) {
+    return (
+      <ParentScreenContainer>
+        <ParentHeaderBar title={t('pickupDropChangeTitle')} onBack={() => navigation.goBack()} />
+        <ParentEmptyState
+          icon="school-outline"
+          title={t('noChildrenTitle')}
+          body={t('noChildrenBody')}
+        />
+      </ParentScreenContainer>
+    );
+  }
 
   return (
     <ParentScreenContainer>
@@ -63,7 +116,7 @@ export function PickupDropChangeScreen() {
       <View style={styles.formCard}>
         <Text style={styles.label}>{t('tripsAffected')}</Text>
         <View style={styles.pillRow}>
-          {TRIPS_OPTIONS.map((opt) => {
+          {STOP_CHANGE_FORM_CONFIG.TRIPS_OPTIONS.map((opt) => {
             const active = tripsAffected === opt;
             return (
               <TouchableOpacity
@@ -81,7 +134,7 @@ export function PickupDropChangeScreen() {
           label={t('effectiveDate')}
           value={effectiveDate}
           onChangeText={setEffectiveDate}
-          placeholder="2026-12-18"
+          placeholder={todayIso}
           errorText={errors.effectiveDate}
         />
 
@@ -89,7 +142,7 @@ export function PickupDropChangeScreen() {
           label={t('temporaryStop')}
           value={temporaryStop}
           onChangeText={setTemporaryStop}
-          placeholder="e.g. Shanthi Colony Gate"
+          placeholder={STOP_CHANGE_FORM_CONFIG.TEMP_STOP_PLACEHOLDER}
           errorText={errors.temporaryStop}
         />
 
@@ -97,7 +150,7 @@ export function PickupDropChangeScreen() {
           label={t('authorizedReceiver')}
           value={authorizedReceiver}
           onChangeText={setAuthorizedReceiver}
-          placeholder="e.g. Lakshmi Krishnan (+91 98400 11223)"
+          placeholder={STOP_CHANGE_FORM_CONFIG.RECEIVER_PLACEHOLDER}
           errorText={errors.authorizedReceiver}
         />
 
@@ -105,14 +158,21 @@ export function PickupDropChangeScreen() {
           label={t('reasonLabel')}
           value={reason}
           onChangeText={setReason}
-          placeholder="e.g. Staying with grandparent for the day"
+          placeholder={STOP_CHANGE_FORM_CONFIG.REASON_PLACEHOLDER}
           multiline
           numberOfLines={3}
           style={styles.multilineInput}
           errorText={errors.reason}
         />
 
-        <ParentButton title={t('submitRequest')} variant="accent" onPress={handleSubmit} />
+        {apiError ? <Text style={styles.apiErrorText}>{apiError}</Text> : null}
+
+        <ParentButton
+          title={t('submitRequest')}
+          variant="accent"
+          loading={submitting}
+          onPress={handleSubmit}
+        />
       </View>
     </ParentScreenContainer>
   );
@@ -156,5 +216,11 @@ const createStyles = (colors: ParentColors) =>
     multilineInput: {
       minHeight: 84,
       textAlignVertical: 'top',
+    },
+    apiErrorText: {
+      color: colors.error,
+      fontSize: 13,
+      fontWeight: '600',
+      marginBottom: 10,
     },
   });

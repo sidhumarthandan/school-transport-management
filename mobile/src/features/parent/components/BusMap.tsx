@@ -1,7 +1,10 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useParent } from '../store/ParentContext';
+import {
+  useParentTheme,
+  useParentTranslation,
+} from '../hooks/useParentUi';
 import { PARENT_RADIUS, ParentColors } from '../theme/parentTheme';
 import { BusLocationPoint, ConnectivityMode, RouteStopItem } from '../types/parent.types';
 import { ParentStatusBadge } from './ParentPrimitives';
@@ -25,7 +28,8 @@ export function BusMap({
   busLocation,
   isSocketConnected = false,
 }: BusMapProps) {
-  const { t, colors } = useParent();
+  const { t } = useParentTranslation();
+  const { colors } = useParentTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const clamped = Math.max(8, Math.min(92, progressPercent));
 

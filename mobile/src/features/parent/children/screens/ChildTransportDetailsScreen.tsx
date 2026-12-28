@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { useAppSelector } from '../../../../store/hooks';
 import {
   ChildSelectorBar,
   ParentEmptyState,
@@ -8,12 +9,15 @@ import {
   ParentScreenContainer,
   ParentStatusBadge,
 } from '../../components/ParentPrimitives';
-import { useParent } from '../../store/ParentContext';
+import { useParentTheme, useParentTranslation } from '../../hooks/useParentUi';
+import { selectSelectedChild } from '../../store/slices/parentTrackingSlice';
 import { PARENT_RADIUS, ParentColors } from '../../theme/parentTheme';
 
 export function ChildTransportDetailsScreen() {
   const navigation = useNavigation();
-  const { t, colors, selectedChild } = useParent();
+  const { t } = useParentTranslation();
+  const { colors } = useParentTheme();
+  const selectedChild = useAppSelector(selectSelectedChild);
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   if (!selectedChild) {

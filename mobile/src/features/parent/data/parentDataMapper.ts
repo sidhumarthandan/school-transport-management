@@ -13,7 +13,6 @@ import {
   ParentChildItem,
   RouteStopItem,
   StopProgressState,
-  TransportRequestItem,
   TripEventItem,
 } from '../types/parent.types';
 
@@ -58,12 +57,6 @@ export interface BackendParentChild {
   attendantPhoneMasked: string | null;
   progressPercent?: number;
   stops?: BackendParentStop[];
-}
-
-export interface BackendApiSuccessEnvelope<T> {
-  success: boolean;
-  message: string;
-  data: T;
 }
 
 export interface BackendParentPayload {
@@ -285,10 +278,6 @@ export function buildInitialAttendance(children: ParentChildItem[]): AttendanceH
     deboardingTime:
       child.boardingStatus === 'dropped' ? child.afternoonDropTime : PARENT_DEFAULTS.EMPTY_LABEL,
   }));
-}
-
-export function buildInitialRequests(_children: ParentChildItem[]): TransportRequestItem[] {
-  return [];
 }
 
 export function buildEmergencyContacts(

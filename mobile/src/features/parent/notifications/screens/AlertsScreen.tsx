@@ -1,14 +1,23 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
+import { useAppDispatch, useAppSelector } from '../../../../store/hooks';
+import { useAuth } from '../../../../store/authStore';
 import {
   ParentHeaderBar,
   ParentScreenContainer,
   ParentStatusBadge,
 } from '../../components/ParentPrimitives';
-import { useParent } from '../../store/ParentContext';
+import { useParentTheme, useParentTranslation } from '../../hooks/useParentUi';
+import {
+  fetchParentHome,
+  markAlertRead,
+  selectAlerts,
+  selectParentHomeStatus,
+  selectUnreadAlertsCount,
+} from '../../store/slices/parentTrackingSlice';
 import { PARENT_RADIUS, ParentColors } from '../../theme/parentTheme';
 import { AlertCategory, ParentStackParamList } from '../../types/parent.types';
 
@@ -24,9 +33,26 @@ const CATEGORY_ICON: Record<AlertCategory, keyof typeof Ionicons.glyphMap> = {
 
 export function AlertsScreen() {
   const navigation = useNavigation<Nav>();
-  const { t, colors, alerts, unreadAlertsCount, markAlertRead, refreshing, refresh } = useParent();
+  const dispatch = useAppDispatch();
+  const { user } = useAuth();
+  const { t } = useParentTranslation();
+  const { colors } = useParentTheme();
+  const alerts = useAppSelector(selectAlerts);
+  const unreadAlertsCount = useAppSelector(selectUnreadAlertsCount);
+  const { refreshing } = useAppSelector(selectParentHomeStatus);
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
+
+  const refresh = useCallback(() => {
+    void dispatch(fetchParentHome({ schoolName: user?.schoolName || '', isRefresh: true }));
+  }, [dispatch, user?.schoolName]);
+
+  const handleMarkAlertRead = useCallback(
+    (id: string) => {
+      dispatch(markAlertRead(id));
+    },
+    [dispatch]
+  );
 
   const visibleAlerts = useMemo(
     () => (filter === 'unread' ? alerts.filter((a) => a.unread) : alerts),
@@ -77,7 +103,7 @@ export function AlertsScreen() {
               key={alert.id}
               activeOpacity={0.85}
               onPress={() => {
-                markAlertRead(alert.id);
+                handleMarkAlertRead(alert.id);
                 navigation.navigate('NotificationDetails', { alertId: alert.id });
               }}
               style={[styles.alertCard, alert.unread && styles.alertCardUnread]}

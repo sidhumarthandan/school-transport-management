@@ -1,20 +1,28 @@
 import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { useAppSelector } from '../../../../store/hooks';
 import {
   ChildSelectorBar,
   ParentHeaderBar,
   ParentScreenContainer,
   ParentStatusBadge,
 } from '../../components/ParentPrimitives';
-import { useParent } from '../../store/ParentContext';
+import { useParentTheme, useParentTranslation } from '../../hooks/useParentUi';
+import {
+  selectAttendance,
+  selectSelectedChild,
+} from '../../store/slices/parentTrackingSlice';
 import { PARENT_RADIUS, ParentColors } from '../../theme/parentTheme';
 
 type FilterType = 'all' | 'pickup' | 'dropoff';
 
 export function AttendanceHistoryScreen() {
   const navigation = useNavigation();
-  const { t, colors, selectedChild, attendance } = useParent();
+  const { t } = useParentTranslation();
+  const { colors } = useParentTheme();
+  const selectedChild = useAppSelector(selectSelectedChild);
+  const attendance = useAppSelector(selectAttendance);
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [filter, setFilter] = useState<FilterType>('all');
 

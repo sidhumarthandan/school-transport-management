@@ -1,7 +1,8 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useAppDispatch, useAppSelector } from '../../../../store/hooks';
 import {
   ChildSelectorBar,
   ParentButton,
@@ -9,7 +10,20 @@ import {
   ParentScreenContainer,
   ParentStatusBadge,
 } from '../../components/ParentPrimitives';
-import { useParent } from '../../store/ParentContext';
+import { useParentTheme, useParentTranslation } from '../../hooks/useParentUi';
+import {
+  cancelLeaveRequestThunk,
+  fetchLeaveRequests,
+  selectLeaveRequests,
+  selectLeaveRequestsMeta,
+} from '../../store/slices/parentLeaveRequestsSlice';
+import {
+  cancelStopChangeRequestThunk,
+  fetchStopChangeRequests,
+  selectStopChangeMeta,
+  selectStopChangeRequests,
+} from '../../store/slices/parentStopChangeSlice';
+import { selectSelectedChild } from '../../store/slices/parentTrackingSlice';
 import { PARENT_RADIUS, ParentColors } from '../../theme/parentTheme';
 import { ParentStackParamList, RequestStatus } from '../../types/parent.types';
 
@@ -17,6 +31,7 @@ type Nav = NativeStackNavigationProp<ParentStackParamList>;
 
 function statusTone(status: RequestStatus) {
   switch (status) {
+    case 'CONFIRMED':
     case 'APPROVED':
       return 'success' as const;
     case 'REJECTED':
@@ -30,17 +45,50 @@ function statusTone(status: RequestStatus) {
 
 export function RequestsScreen() {
   const navigation = useNavigation<Nav>();
-  const { t, colors, selectedChild, requests, cancelRequest } = useParent();
+  const dispatch = useAppDispatch();
+  const { t } = useParentTranslation();
+  const { colors } = useParentTheme();
+  const selectedChild = useAppSelector(selectSelectedChild);
+  const leaveRequests = useAppSelector(selectLeaveRequests);
+  const stopChangeRequests = useAppSelector(selectStopChangeRequests);
+  const leaveMeta = useAppSelector(selectLeaveRequestsMeta);
+  const stopChangeMeta = useAppSelector(selectStopChangeMeta);
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  const visibleRequests = selectedChild
-    ? requests.filter((r) => r.childId === selectedChild.id)
-    : requests;
+  const loading = leaveMeta.loading || stopChangeMeta.loading;
+  const cancellingId = leaveMeta.cancellingId || stopChangeMeta.cancellingId;
+  const error = leaveMeta.error || stopChangeMeta.error;
+
+  const refreshRequests = useCallback(() => {
+    void dispatch(fetchLeaveRequests(undefined));
+    void dispatch(fetchStopChangeRequests(undefined));
+  }, [dispatch]);
+
+  useEffect(() => {
+    refreshRequests();
+  }, [refreshRequests]);
+
+  const requests = useMemo(
+    () =>
+      [...stopChangeRequests, ...leaveRequests].sort((a, b) =>
+        (b.createdAtLabel || '').localeCompare(a.createdAtLabel || '')
+      ),
+    [stopChangeRequests, leaveRequests]
+  );
+
+  const visibleRequests = useMemo(
+    () =>
+      selectedChild
+        ? requests.filter((r) => r.childId === selectedChild.id)
+        : requests,
+    [requests, selectedChild]
+  );
 
   return (
-    <ParentScreenContainer>
+    <ParentScreenContainer refreshing={loading} onRefresh={refreshRequests}>
       <ParentHeaderBar title={t('requestsTitle')} onBack={() => navigation.goBack()} />
       <ChildSelectorBar />
+      {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
       {/* Action Buttons */}
       <View style={styles.actionsRow}>
@@ -48,6 +96,7 @@ export function RequestsScreen() {
           <ParentButton
             title={t('leaveRequestBtn')}
             icon="calendar-outline"
+            disabled={!selectedChild}
             onPress={() => navigation.navigate('LeaveRequest', { childId: selectedChild?.id })}
           />
         </View>
@@ -56,6 +105,7 @@ export function RequestsScreen() {
             title={t('stopChangeBtn')}
             icon="swap-horizontal-outline"
             variant="accent"
+            disabled={!selectedChild}
             onPress={() => navigation.navigate('PickupDropChange', { childId: selectedChild?.id })}
           />
         </View>
@@ -93,12 +143,28 @@ export function RequestsScreen() {
               </View>
             ) : null}
 
-            {req.status === 'PENDING' ? (
+            {req.status === 'PENDING' ||
+            (req.type === 'leave' && req.status === 'CONFIRMED') ? (
               <View style={{ marginTop: 6 }}>
                 <ParentButton
                   title={t('cancelRequest')}
                   variant="danger"
-                  onPress={() => cancelRequest(req.id)}
+                  loading={cancellingId === req.id}
+                  onPress={() => {
+                    if (!req.backendId) return;
+                    if (req.type === 'leave') {
+                      void dispatch(
+                        cancelLeaveRequestThunk({ uiId: req.id, backendId: req.backendId })
+                      );
+                    } else {
+                      void dispatch(
+                        cancelStopChangeRequestThunk({
+                          uiId: req.id,
+                          backendId: req.backendId,
+                        })
+                      );
+                    }
+                  }}
                 />
               </View>
             ) : null}
@@ -107,7 +173,7 @@ export function RequestsScreen() {
 
         {visibleRequests.length === 0 ? (
           <View style={styles.emptyBox}>
-            <Text style={styles.emptyText}>No transport requests submitted yet.</Text>
+            <Text style={styles.emptyText}>{t('noRequestsText')}</Text>
           </View>
         ) : null}
       </View>
@@ -147,4 +213,5 @@ const createStyles = (colors: ParentColors) =>
     remarksBody: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
     emptyBox: { paddingVertical: 32, alignItems: 'center' },
     emptyText: { fontSize: 14, color: colors.textMuted },
+    errorText: { fontSize: 13, fontWeight: '600', color: colors.error, marginBottom: 10 },
   });

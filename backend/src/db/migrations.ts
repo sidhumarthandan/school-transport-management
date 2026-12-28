@@ -124,6 +124,47 @@ export async function ensureSchemaUpgrades(db: Queryable): Promise<void> {
   await ensureColumn(db, 'incidents', 'bus_code', 'VARCHAR(32) NULL AFTER `trip_id`');
   await ensureColumn(db, 'incidents', 'description', 'VARCHAR(500) NULL AFTER `title`');
 
+  await ensureColumn(
+    db,
+    'transport_requests',
+    'trips_affected',
+    "ENUM('Both', 'Morning Only', 'Afternoon Only') NOT NULL DEFAULT 'Both' AFTER `request_type`"
+  );
+  await ensureColumn(
+    db,
+    'transport_requests',
+    'temporary_stop',
+    'VARCHAR(160) NULL AFTER `trips_affected`'
+  );
+  await ensureColumn(
+    db,
+    'transport_requests',
+    'authorized_receiver',
+    'VARCHAR(160) NULL AFTER `temporary_stop`'
+  );
+  await ensureColumn(db, 'transport_requests', 'admin_remarks', 'VARCHAR(255) NULL AFTER `reason`');
+  await ensureColumn(db, 'transport_requests', 'reviewed_by', 'INT NULL AFTER `admin_remarks`');
+  await ensureColumn(db, 'transport_requests', 'reviewed_at', 'DATETIME NULL AFTER `reviewed_by`');
+  await ensureColumn(db, 'transport_requests', 'start_date', 'DATE NULL AFTER `effective_date`');
+  await ensureColumn(db, 'transport_requests', 'end_date', 'DATE NULL AFTER `start_date`');
+  await ensureColumn(db, 'transport_requests', 'cancelled_at', 'DATETIME NULL AFTER `end_date`');
+
+  const [requestStatusRows] = await db.query<RowDataPacket[]>(
+    `SELECT COLUMN_TYPE AS columnType
+     FROM INFORMATION_SCHEMA.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'transport_requests' AND COLUMN_NAME = 'status'
+     LIMIT 1`
+  );
+  const statusColumnType = String(requestStatusRows[0]?.columnType || '');
+  if (
+    requestStatusRows.length > 0 &&
+    (!statusColumnType.includes("'cancelled'") || !statusColumnType.includes("'confirmed'"))
+  ) {
+    await db.query(
+      "ALTER TABLE `transport_requests` MODIFY COLUMN `status` ENUM('pending', 'confirmed', 'approved', 'rejected', 'cancelled') NOT NULL DEFAULT 'pending';"
+    );
+  }
+
   await ensureColumn(db, 'vehicles', 'latitude', 'DECIMAL(10, 7) NULL');
   await ensureColumn(db, 'vehicles', 'longitude', 'DECIMAL(10, 7) NULL');
   await ensureColumn(db, 'vehicles', 'speed_kmph', 'DECIMAL(5, 2) NOT NULL DEFAULT 0');
@@ -159,6 +200,39 @@ export async function ensureSchemaUpgrades(db: Queryable): Promise<void> {
       updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       CONSTRAINT fk_driver_profiles_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
       CONSTRAINT fk_driver_profiles_school FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE
+    );`
+  );
+
+  await db.query(
+    `CREATE TABLE IF NOT EXISTS parental_consents (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      school_id INT NOT NULL,
+      parent_id INT NOT NULL UNIQUE,
+      consent_version VARCHAR(32) NOT NULL DEFAULT '2025.1',
+      status ENUM('pending', 'accepted', 'withdrawn') NOT NULL DEFAULT 'pending',
+      allow_live_tracking TINYINT(1) NOT NULL DEFAULT 1,
+      allow_attendance_alerts TINYINT(1) NOT NULL DEFAULT 1,
+      allow_notifications TINYINT(1) NOT NULL DEFAULT 1,
+      accepted_at DATETIME NULL,
+      withdrawn_at DATETIME NULL,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      CONSTRAINT fk_consents_school FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE,
+      CONSTRAINT fk_consents_parent FOREIGN KEY (parent_id) REFERENCES users(id) ON DELETE CASCADE
+    );`
+  );
+
+  await db.query(
+    `CREATE TABLE IF NOT EXISTS parental_consent_logs (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      school_id INT NOT NULL,
+      parent_id INT NOT NULL,
+      action ENUM('accepted', 'withdrawn') NOT NULL,
+      consent_version VARCHAR(32) NOT NULL,
+      details VARCHAR(255) NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      INDEX idx_consent_logs_parent (parent_id),
+      CONSTRAINT fk_consent_logs_school FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE,
+      CONSTRAINT fk_consent_logs_parent FOREIGN KEY (parent_id) REFERENCES users(id) ON DELETE CASCADE
     );`
   );
 

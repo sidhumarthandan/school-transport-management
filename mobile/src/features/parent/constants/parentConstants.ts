@@ -70,3 +70,40 @@ export const TRACKING_WS_EVENTS = {
 export const TRACKING_WS_CONFIG = {
   RECONNECT_DELAY_MS: 4000,
 } as const;
+
+export const LEAVE_FORM_CONFIG = {
+  TRIPS_OPTIONS: ['Both', 'Morning Only', 'Afternoon Only'] as const,
+  DATE_REGEX: /^\d{4}-\d{2}-\d{2}$/,
+  REASON_MIN_LENGTH: 5,
+  REASON_PLACEHOLDER: 'e.g. Family function / medical appointment',
+  ERROR_DATE_FORMAT: 'Use YYYY-MM-DD format',
+  ERROR_DATE_RANGE: 'End date must be on or after start date',
+  ERROR_REASON_MIN: 'Please enter a brief reason (min 5 characters)',
+} as const;
+
+export const STOP_CHANGE_FORM_CONFIG = {
+  TRIPS_OPTIONS: ['Both', 'Morning Only', 'Afternoon Only'] as const,
+  DEFAULT_TRIP: 'Morning Only' as const,
+  DATE_REGEX: /^\d{4}-\d{2}-\d{2}$/,
+  TEMP_STOP_MIN_LENGTH: 3,
+  TEMP_STOP_MAX_LENGTH: 200,
+  RECEIVER_MIN_LENGTH: 3,
+  RECEIVER_MAX_LENGTH: 200,
+  REASON_MIN_LENGTH: 5,
+  REASON_MAX_LENGTH: 500,
+  TEMP_STOP_PLACEHOLDER: 'e.g. Shanthi Colony Gate',
+  RECEIVER_PLACEHOLDER: 'e.g. Lakshmi Krishnan (+91 98400 11223)',
+  REASON_PLACEHOLDER: 'e.g. Staying with grandparent for the day',
+  ERROR_DATE_FORMAT: 'Use YYYY-MM-DD format',
+  ERROR_TEMP_STOP_MIN: 'Enter a valid temporary pickup/drop stop (min 3 characters)',
+  ERROR_RECEIVER_MIN: 'Enter authorized receiver name & phone (min 3 characters)',
+  ERROR_REASON_MIN: 'Please enter a brief reason (min 5 characters)',
+} as const;
+
+export function getTodayLocalIsoDate(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}

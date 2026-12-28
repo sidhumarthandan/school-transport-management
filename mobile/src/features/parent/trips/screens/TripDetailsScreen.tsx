@@ -2,36 +2,54 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
+import { useAppDispatch, useAppSelector } from '../../../../store/hooks';
 import {
   ParentEmptyState,
   ParentHeaderBar,
   ParentScreenContainer,
   ParentStatusBadge,
 } from '../../components/ParentPrimitives';
-import { useParent } from '../../store/ParentContext';
+import { useParentTheme, useParentTranslation } from '../../hooks/useParentUi';
+import {
+  fetchChildTrip,
+  selectSelectedChild,
+} from '../../store/slices/parentTrackingSlice';
 import { PARENT_RADIUS, ParentColors } from '../../theme/parentTheme';
 
 export function TripDetailsScreen() {
   const navigation = useNavigation();
-  const { t, colors, selectedChild, refreshChildTrip } = useParent();
+  const dispatch = useAppDispatch();
+  const { t } = useParentTranslation();
+  const { colors } = useParentTheme();
+  const selectedChild = useAppSelector(selectSelectedChild);
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [tripRefreshing, setTripRefreshing] = useState(false);
 
   useEffect(() => {
     if (selectedChild?.id) {
-      void refreshChildTrip(selectedChild.id, selectedChild.tripId ?? undefined);
+      void dispatch(
+        fetchChildTrip({
+          childId: selectedChild.id,
+          tripId: selectedChild.tripId ?? undefined,
+        })
+      );
     }
-  }, [selectedChild?.id, selectedChild?.tripId, refreshChildTrip]);
+  }, [dispatch, selectedChild?.id, selectedChild?.tripId]);
 
   const handleRefresh = useCallback(async () => {
     if (!selectedChild?.id) return;
     setTripRefreshing(true);
     try {
-      await refreshChildTrip(selectedChild.id, selectedChild.tripId ?? undefined);
+      await dispatch(
+        fetchChildTrip({
+          childId: selectedChild.id,
+          tripId: selectedChild.tripId ?? undefined,
+        })
+      );
     } finally {
       setTripRefreshing(false);
     }
-  }, [selectedChild?.id, selectedChild?.tripId, refreshChildTrip]);
+  }, [dispatch, selectedChild?.id, selectedChild?.tripId]);
 
   if (!selectedChild) {
     return (
