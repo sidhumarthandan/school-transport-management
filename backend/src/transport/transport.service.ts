@@ -402,4 +402,88 @@ export class TransportService {
 
     return { message: 'Incident marked as resolved.' };
   }
+
+  async getAttendantRequests(user: AuthTokenPayload) {
+    const trip = await this.resolveAssignedTrip(user);
+    if (!trip) {
+      return {
+        requests: [],
+        summary: {
+          total: 0,
+          todayCount: 0,
+          leaveCount: 0,
+          stopChangeCount: 0,
+          approvedCount: 0,
+          pendingCount: 0,
+        },
+      };
+    }
+
+    const rows = await this.db.query<RowDataPacket[]>(
+      `SELECT tr.id,
+              tr.student_id AS studentId,
+              s.full_name AS studentName,
+              s.grade_section AS gradeSection,
+              rs.name AS stopName,
+              rs.stop_order AS stopOrder,
+              COALESCE(NULLIF(s.parent_name, ''), pu.full_name, '') AS parentName,
+              COALESCE(NULLIF(s.parent_phone, ''), pu.phone, '') AS parentPhone,
+              tr.request_type AS type,
+              tr.trips_affected AS tripsAffected,
+              tr.status,
+              DATE_FORMAT(COALESCE(tr.start_date, tr.effective_date), '%Y-%m-%d') AS startDate,
+              DATE_FORMAT(COALESCE(tr.end_date, tr.effective_date), '%Y-%m-%d') AS endDate,
+              DATE_FORMAT(tr.effective_date, '%Y-%m-%d') AS effectiveDate,
+              tr.temporary_stop AS temporaryStop,
+              tr.authorized_receiver AS authorizedReceiver,
+              tr.reason,
+              tr.admin_remarks AS adminRemarks,
+              tr.created_at AS createdAt,
+              (COALESCE(tr.start_date, tr.effective_date) <= CURDATE()
+               AND COALESCE(tr.end_date, tr.effective_date) >= CURDATE()) AS isToday
+       FROM transport_requests tr
+       JOIN students s ON s.id = tr.student_id
+       LEFT JOIN route_stops rs ON rs.id = s.pickup_stop_id
+       LEFT JOIN users pu ON pu.id = s.parent_id
+       WHERE tr.school_id = ?
+         AND s.route_id = ?
+         AND tr.request_type IN ('leave', 'pickup_change')
+         AND tr.status IN ('approved', 'confirmed', 'pending')
+         AND COALESCE(tr.end_date, tr.effective_date) >= CURDATE()
+       ORDER BY isToday DESC,
+                FIELD(tr.status, 'approved', 'confirmed', 'pending'),
+                COALESCE(tr.start_date, tr.effective_date) ASC,
+                tr.id DESC`,
+      [user.schoolId, trip.routeId]
+    );
+
+    const requests = rows.map((row) => ({
+      ...row,
+      type: String(row.type),
+      status: String(row.status),
+      isToday: Boolean(row.isToday),
+    }));
+
+    const summary = requests.reduce(
+      (acc, r) => {
+        acc.total += 1;
+        if (r.isToday) acc.todayCount += 1;
+        if (r.type === 'leave') acc.leaveCount += 1;
+        else if (r.type === 'pickup_change') acc.stopChangeCount += 1;
+        if (r.status === 'approved' || r.status === 'confirmed') acc.approvedCount += 1;
+        else if (r.status === 'pending') acc.pendingCount += 1;
+        return acc;
+      },
+      {
+        total: 0,
+        todayCount: 0,
+        leaveCount: 0,
+        stopChangeCount: 0,
+        approvedCount: 0,
+        pendingCount: 0,
+      }
+    );
+
+    return { requests, summary };
+  }
 }

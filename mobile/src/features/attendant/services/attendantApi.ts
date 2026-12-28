@@ -1,6 +1,8 @@
 import { apiRequest } from '../../../core/api/apiClient';
+import { API_ENDPOINTS } from '../../../core/constants/apiEndpoints';
 import {
   AttendanceSummary,
+  AttendantRequestsResponse,
   AttendantStudent,
   BoardingStatus,
   SosIncident,
@@ -8,7 +10,9 @@ import {
 } from '../types/attendant.types';
 
 export const attendantApi = {
-  getDashboard: () => apiRequest<StaffDashboardResponse>('/api/transport/attendant/dashboard'),
+  getDashboard: () => apiRequest<StaffDashboardResponse>(API_ENDPOINTS.ATTENDANT.DASHBOARD),
+
+  getRequests: () => apiRequest<AttendantRequestsResponse>(API_ENDPOINTS.ATTENDANT.REQUESTS),
 
   updateStudentAttendance: (
     studentId: number,
@@ -19,7 +23,7 @@ export const attendantApi = {
       message: string;
       student: AttendantStudent | null;
       summary: AttendanceSummary;
-    }>(`/api/transport/attendant/students/${studentId}/attendance`, {
+    }>(API_ENDPOINTS.ATTENDANT.STUDENT_ATTENDANCE(studentId), {
       method: 'PATCH',
       body: JSON.stringify({ status, ...(absentReason ? { absentReason } : {}) }),
     }),
@@ -30,10 +34,13 @@ export const attendantApi = {
       updatedCount: number;
       students: AttendantStudent[];
       summary: AttendanceSummary;
-    }>('/api/transport/attendant/attendance/bulk', {
+    }>(API_ENDPOINTS.ATTENDANT.BULK_ATTENDANCE, {
       method: 'POST',
       body: JSON.stringify({ action, ...(stopId ? { stopId } : {}) }),
     }),
+
+  listSos: () =>
+    apiRequest<{ incidents: SosIncident[] }>(API_ENDPOINTS.ATTENDANT.SOS),
 
   createSos: (payload: {
     title: string;
@@ -42,13 +49,13 @@ export const attendantApi = {
     tripId?: number;
     busCode?: string;
   }) =>
-    apiRequest<{ message: string; incident: SosIncident }>('/api/transport/sos', {
+    apiRequest<{ message: string; incident: SosIncident }>(API_ENDPOINTS.ATTENDANT.SOS, {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
 
   resolveSos: (incidentId: number) =>
-    apiRequest<{ message: string }>(`/api/transport/sos/${incidentId}/resolve`, {
+    apiRequest<{ message: string }>(API_ENDPOINTS.ATTENDANT.SOS_RESOLVE(incidentId), {
       method: 'PATCH',
     }),
 };

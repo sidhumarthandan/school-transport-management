@@ -5,7 +5,13 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { COLORS, ROLE_THEMES } from '../../../core/theme/colors';
 import { AppButton } from '../../../shared/components/UI';
-import { ScreenTopBar, StudentStatusBadge } from '../components/AttendantPrimitives';
+import {
+  BannerTone,
+  CallParentChip,
+  ScreenTopBar,
+  StatusBanner,
+  StudentStatusBadge,
+} from '../components/AttendantPrimitives';
 import { useAttendant } from '../store/AttendantContext';
 import { AttendantStackParamList } from '../types/attendant.types';
 
@@ -18,6 +24,7 @@ export function DeboardingScreen() {
     assignedTrip,
     students,
     summary,
+    requests,
     mutatingId,
     refreshing,
     refresh,
@@ -25,8 +32,22 @@ export function DeboardingScreen() {
     deboardAllBoarded,
   } = useAttendant();
 
+  const todayStopChangeByStudent = useMemo(() => {
+    const map = new Map<number, (typeof requests)[number]>();
+    for (const req of requests) {
+      if (
+        req.type === 'pickup_change' &&
+        req.isToday &&
+        (req.status === 'approved' || req.status === 'confirmed')
+      ) {
+        map.set(req.studentId, req);
+      }
+    }
+    return map;
+  }, [requests]);
+
   const [bulkBusy, setBulkBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ message: string; tone: BannerTone } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const boardedStudents = useMemo(
@@ -44,7 +65,7 @@ export function DeboardingScreen() {
       setBulkBusy(true);
       setError(null);
       const msg = await deboardAllBoarded();
-      setMessage(msg);
+      setFeedback({ message: msg, tone: 'info' });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to deboard students');
     } finally {
@@ -55,9 +76,9 @@ export function DeboardingScreen() {
   const handleDeboard = async (studentId: number) => {
     try {
       setError(null);
-      setMessage(null);
+      setFeedback(null);
       await markStudentStatus(studentId, 'dropped');
-      setMessage('Student marked as deboarded.');
+      setFeedback({ message: 'Student marked as deboarded.', tone: 'info' });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to update deboarding status');
     }
@@ -75,22 +96,14 @@ export function DeboardingScreen() {
           title="Deboarding Verification"
           subtitle={
             assignedTrip
-              ? `${assignedTrip.busCode} • ${summary.boarded} on bus / ${summary.dropped} dropped`
+              ? `${assignedTrip.busCode} • ${summary.boarded} on bus • ${summary.dropped} dropped`
               : 'Verify student drop-off'
           }
           onBack={() => navigation.goBack()}
         />
 
-        {message ? (
-          <View style={styles.successBanner}>
-            <Text style={styles.successText}>{message}</Text>
-          </View>
-        ) : null}
-        {error ? (
-          <View style={styles.errorBanner}>
-            <Text style={styles.errorText}>{error}</Text>
-          </View>
-        ) : null}
+        {feedback ? <StatusBanner message={feedback.message} tone={feedback.tone} /> : null}
+        {error ? <StatusBanner message={error} tone="danger" /> : null}
 
         {boardedStudents.length > 0 ? (
           <View style={{ marginBottom: 14 }}>
@@ -121,17 +134,29 @@ export function DeboardingScreen() {
                     <Text style={styles.parentMeta}>
                       Guardian: {student.parentName || '—'} ({student.parentPhone || '—'})
                     </Text>
+                    {todayStopChangeByStudent.get(student.id) ? (
+                      <Text style={styles.stopChangeNote}>
+                        Temp Stop:{' '}
+                        {todayStopChangeByStudent.get(student.id)?.temporaryStop || 'Updated'}
+                        {todayStopChangeByStudent.get(student.id)?.authorizedReceiver
+                          ? ` • Receiver: ${todayStopChangeByStudent.get(student.id)?.authorizedReceiver}`
+                          : ''}
+                      </Text>
+                    ) : null}
                   </View>
                   <StudentStatusBadge status={student.boardingStatus} />
                 </TouchableOpacity>
 
-                <TouchableOpacity
-                  disabled={busy}
-                  style={[styles.deboardBtn, { backgroundColor: COLORS.info }]}
-                  onPress={() => handleDeboard(student.id)}
-                >
-                  <Text style={styles.deboardBtnText}>Mark Deboarded (Dropped)</Text>
-                </TouchableOpacity>
+                <View style={styles.footerRow}>
+                  <CallParentChip phone={student.parentPhone} />
+                  <TouchableOpacity
+                    disabled={busy}
+                    style={[styles.deboardBtn, { backgroundColor: COLORS.info }]}
+                    onPress={() => handleDeboard(student.id)}
+                  >
+                    <Text style={styles.deboardBtnText}>Mark Deboarded (Dropped)</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
             );
           })}
@@ -190,30 +215,22 @@ const styles = StyleSheet.create({
   name: { color: COLORS.text, fontSize: 15, fontWeight: '800' },
   meta: { color: COLORS.textMuted, fontSize: 12, marginTop: 4 },
   parentMeta: { color: '#93C5FD', fontSize: 12, marginTop: 4, fontWeight: '600' },
-  deboardBtn: {
+  stopChangeNote: { color: '#FCD34D', fontSize: 11, marginTop: 4, fontWeight: '700' },
+  footerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
     marginTop: 12,
-    height: 38,
+    flexWrap: 'wrap',
+  },
+  deboardBtn: {
+    flex: 1,
+    minWidth: 160,
+    height: 36,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 12,
   },
-  deboardBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
-  successBanner: {
-    backgroundColor: COLORS.successBg,
-    borderWidth: 1,
-    borderColor: `${COLORS.success}55`,
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 12,
-  },
-  successText: { color: '#6EE7B7', fontSize: 13, fontWeight: '600' },
-  errorBanner: {
-    backgroundColor: COLORS.dangerBg,
-    borderWidth: 1,
-    borderColor: `${COLORS.danger}55`,
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 12,
-  },
-  errorText: { color: '#FCA5A5', fontSize: 13 },
+  deboardBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
 });

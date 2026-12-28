@@ -1,11 +1,17 @@
 import React, { useMemo, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { COLORS, ROLE_THEMES } from '../../../core/theme/colors';
 import { AppButton } from '../../../shared/components/UI';
-import { ScreenTopBar, StudentStatusBadge } from '../components/AttendantPrimitives';
+import {
+  BannerTone,
+  CallParentChip,
+  ScreenTopBar,
+  StatusBanner,
+  StudentStatusBadge,
+} from '../components/AttendantPrimitives';
 import { useAttendant } from '../store/AttendantContext';
 import { AttendantStackParamList } from '../types/attendant.types';
 
@@ -19,6 +25,7 @@ export function BoardingScreen() {
     stops,
     students,
     summary,
+    requests,
     mutatingId,
     refreshing,
     refresh,
@@ -26,17 +33,28 @@ export function BoardingScreen() {
     boardAllAtStop,
   } = useAttendant();
 
+  const todayRequestsByStudent = useMemo(() => {
+    const map = new Map<number, typeof requests>();
+    for (const req of requests) {
+      if (!req.isToday || (req.status !== 'approved' && req.status !== 'confirmed')) continue;
+      const list = map.get(req.studentId) || [];
+      list.push(req);
+      map.set(req.studentId, list);
+    }
+    return map;
+  }, [requests]);
+
   const [selectedStopId, setSelectedStopId] = useState<number | 'all'>('all');
   const [bulkBusy, setBulkBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ message: string; tone: BannerTone } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const visibleStudents = useMemo(() => {
     const byStop =
       selectedStopId === 'all' ? students : students.filter((s) => s.stopId === selectedStopId);
-    // Show pending & absent first, then already boarded
+    // Show pending first, then boarded/dropped, then absent last
     return [...byStop].sort((a, b) => {
-      const rank = (st: string) => (st === 'pending' ? 0 : st === 'absent' ? 1 : 2);
+      const rank = (st: string) => (st === 'pending' ? 0 : st === 'absent' ? 2 : 1);
       return rank(a.boardingStatus) - rank(b.boardingStatus);
     });
   }, [students, selectedStopId]);
@@ -53,7 +71,7 @@ export function BoardingScreen() {
       setBulkBusy(true);
       setError(null);
       const msg = await boardAllAtStop(selectedStopId);
-      setMessage(msg);
+      setFeedback({ message: msg, tone: 'success' });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to board stop students');
     } finally {
@@ -64,16 +82,31 @@ export function BoardingScreen() {
   const handleMark = async (studentId: number, status: 'boarded' | 'absent') => {
     try {
       setError(null);
-      setMessage(null);
+      setFeedback(null);
       await markStudentStatus(
         studentId,
         status,
         status === 'absent' ? 'Not at stop during boarding' : undefined
       );
-      setMessage(status === 'boarded' ? 'Student marked boarded.' : 'Student marked absent.');
+      setFeedback(
+        status === 'boarded'
+          ? { message: 'Student marked boarded.', tone: 'success' }
+          : { message: 'Student marked absent.', tone: 'warning' }
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to update boarding status');
     }
+  };
+
+  const confirmLateBoard = (studentId: number, fullName: string) => {
+    Alert.alert(
+      'Board Absent Student?',
+      `${fullName} is currently marked absent. Mark as boarded now?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Boarded Late', onPress: () => void handleMark(studentId, 'boarded') },
+      ]
+    );
   };
 
   return (
@@ -88,22 +121,14 @@ export function BoardingScreen() {
           title="Boarding Verification"
           subtitle={
             assignedTrip
-              ? `${assignedTrip.busCode} • ${summary.boarded} boarded / ${summary.pending} pending`
+              ? `${assignedTrip.busCode} • ${summary.boarded} boarded • ${summary.pending} pending • ${summary.absent} absent`
               : 'Stop-by-stop boarding'
           }
           onBack={() => navigation.goBack()}
         />
 
-        {message ? (
-          <View style={styles.successBanner}>
-            <Text style={styles.successText}>{message}</Text>
-          </View>
-        ) : null}
-        {error ? (
-          <View style={styles.errorBanner}>
-            <Text style={styles.errorText}>{error}</Text>
-          </View>
-        ) : null}
+        {feedback ? <StatusBanner message={feedback.message} tone={feedback.tone} /> : null}
+        {error ? <StatusBanner message={error} tone="danger" /> : null}
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pillScroll}>
           <TouchableOpacity
@@ -153,11 +178,15 @@ export function BoardingScreen() {
         <View style={styles.list}>
           {visibleStudents.map((student) => {
             const busy = mutatingId === student.id;
+            const isAbsent = student.boardingStatus === 'absent';
             const alreadyBoarded =
               student.boardingStatus === 'boarded' || student.boardingStatus === 'dropped';
 
             return (
-              <View key={student.id} style={styles.card}>
+              <View
+                key={student.id}
+                style={[styles.card, isAbsent && styles.absentCard]}
+              >
                 <TouchableOpacity
                   onPress={() => navigation.navigate('StudentDetails', { studentId: student.id })}
                   style={styles.rowBetween}
@@ -168,35 +197,67 @@ export function BoardingScreen() {
                       {student.gradeSection} • #{student.stopOrder} {student.stopName} (
                       {student.stopTime})
                     </Text>
+                    {isAbsent && student.absentReason ? (
+                      <Text style={styles.reasonText}>Reason: {student.absentReason}</Text>
+                    ) : null}
+                    {(todayRequestsByStudent.get(student.id) || []).map((req) => (
+                      <Text
+                        key={req.id}
+                        style={
+                          req.type === 'leave'
+                            ? styles.requestLeaveText
+                            : styles.requestStopText
+                        }
+                      >
+                        {req.type === 'leave'
+                          ? `Approved Leave Today (${req.tripsAffected})`
+                          : `Temp Stop: ${req.temporaryStop || 'Updated'}${
+                              req.authorizedReceiver ? ` • Receiver: ${req.authorizedReceiver}` : ''
+                            }`}
+                      </Text>
+                    ))}
                   </View>
                   <StudentStatusBadge status={student.boardingStatus} />
                 </TouchableOpacity>
 
                 {!alreadyBoarded ? (
-                  <View style={styles.btnRow}>
-                    <TouchableOpacity
-                      disabled={busy}
-                      style={[styles.smallBtn, { backgroundColor: COLORS.success }]}
-                      onPress={() => handleMark(student.id, 'boarded')}
-                    >
-                      <Text style={styles.smallBtnText}>Board</Text>
-                    </TouchableOpacity>
-                    {student.boardingStatus !== 'absent' ? (
+                  <View style={styles.footerRow}>
+                    <CallParentChip phone={student.parentPhone} />
+                    {isAbsent ? (
                       <TouchableOpacity
                         disabled={busy}
-                        style={[
-                          styles.smallBtn,
-                          {
-                            backgroundColor: COLORS.dangerBg,
-                            borderWidth: 1,
-                            borderColor: `${COLORS.danger}66`,
-                          },
-                        ]}
-                        onPress={() => handleMark(student.id, 'absent')}
+                        style={styles.secondaryBtn}
+                        onPress={() => confirmLateBoard(student.id, student.fullName)}
                       >
-                        <Text style={[styles.smallBtnText, { color: '#FCA5A5' }]}>Mark Absent</Text>
+                        <Text style={styles.secondaryBtnText}>Boarded Late</Text>
                       </TouchableOpacity>
-                    ) : null}
+                    ) : (
+                      <>
+                        <TouchableOpacity
+                          disabled={busy}
+                          style={[styles.smallBtn, { backgroundColor: COLORS.success }]}
+                          onPress={() => handleMark(student.id, 'boarded')}
+                        >
+                          <Text style={styles.smallBtnText}>Board</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          disabled={busy}
+                          style={[
+                            styles.smallBtn,
+                            {
+                              backgroundColor: COLORS.dangerBg,
+                              borderWidth: 1,
+                              borderColor: `${COLORS.danger}66`,
+                            },
+                          ]}
+                          onPress={() => handleMark(student.id, 'absent')}
+                        >
+                          <Text style={[styles.smallBtnText, { color: '#FCA5A5' }]}>
+                            Mark Absent
+                          </Text>
+                        </TouchableOpacity>
+                      </>
+                    )}
                   </View>
                 ) : null}
               </View>
@@ -235,34 +296,42 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.border,
   },
+  absentCard: {
+    borderLeftWidth: 3,
+    borderLeftColor: COLORS.danger,
+  },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   name: { color: COLORS.text, fontSize: 15, fontWeight: '800' },
   meta: { color: COLORS.textMuted, fontSize: 12, marginTop: 4 },
-  btnRow: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  reasonText: { color: '#FCA5A5', fontSize: 12, marginTop: 4, fontWeight: '600' },
+  requestLeaveText: { color: '#FCD34D', fontSize: 11, marginTop: 4, fontWeight: '700' },
+  requestStopText: { color: '#93C5FD', fontSize: 11, marginTop: 4, fontWeight: '700' },
+  footerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 12,
+    flexWrap: 'wrap',
+  },
   smallBtn: {
     flex: 1,
-    height: 38,
+    minWidth: 96,
+    height: 36,
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 12,
   },
-  smallBtnText: { color: '#FFFFFF', fontSize: 13, fontWeight: '800' },
-  successBanner: {
-    backgroundColor: COLORS.successBg,
+  smallBtnText: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
+  secondaryBtn: {
+    paddingHorizontal: 14,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.surfaceElevated,
     borderWidth: 1,
-    borderColor: `${COLORS.success}55`,
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 12,
+    borderColor: COLORS.border,
   },
-  successText: { color: '#6EE7B7', fontSize: 13, fontWeight: '600' },
-  errorBanner: {
-    backgroundColor: COLORS.dangerBg,
-    borderWidth: 1,
-    borderColor: `${COLORS.danger}55`,
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 12,
-  },
-  errorText: { color: '#FCA5A5', fontSize: 13 },
+  secondaryBtnText: { color: COLORS.text, fontSize: 12, fontWeight: '700' },
 });

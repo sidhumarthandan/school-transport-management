@@ -16,6 +16,12 @@ export class TransportController {
     return this.transportService.getStaffDashboard(user);
   }
 
+  @Get('attendant/requests')
+  @Roles('attendant', 'driver', 'admin')
+  getAttendantRequests(@CurrentUser() user: AuthTokenPayload) {
+    return this.transportService.getAttendantRequests(user);
+  }
+
   @Patch('attendant/students/:studentId/attendance')
   @Roles('attendant', 'driver', 'admin')
   updateStudentAttendance(

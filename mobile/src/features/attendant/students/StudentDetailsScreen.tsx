@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
-import { Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Linking, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, ROLE_THEMES } from '../../../core/theme/colors';
 import { AppButton } from '../../../shared/components/UI';
 import {
+  BannerTone,
   callPhoneNumber,
+  getBoardingTone,
   ScreenTopBar,
+  StatusBanner,
   StudentStatusBadge,
 } from '../components/AttendantPrimitives';
 import { useAttendant } from '../store/AttendantContext';
@@ -17,8 +20,9 @@ type Props = NativeStackScreenProps<AttendantStackParamList, 'StudentDetails'>;
 
 export function StudentDetailsScreen({ route, navigation }: Props) {
   const theme = ROLE_THEMES.attendant;
-  const { students, assignedTrip, mutatingId, markStudentStatus } = useAttendant();
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const { students, assignedTrip, mutatingId, refreshing, refresh, markStudentStatus } =
+    useAttendant();
+  const [feedback, setFeedback] = useState<{ message: string; tone: BannerTone } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const student = students.find((s) => s.id === route.params.studentId);
@@ -43,7 +47,10 @@ export function StudentDetailsScreen({ route, navigation }: Props) {
       setActionError(null);
       setFeedback(null);
       await markStudentStatus(student.id, status, reason);
-      setFeedback(`Updated status to ${status.toUpperCase()}.`);
+      setFeedback({
+        message: `Updated status to ${status.toUpperCase()}.`,
+        tone: getBoardingTone(status),
+      });
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Unable to update status');
     }
@@ -51,7 +58,12 @@ export function StudentDetailsScreen({ route, navigation }: Props) {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView
+        contentContainerStyle={styles.container}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={theme.accent} />
+        }
+      >
         <ScreenTopBar
           title="Student Details"
           subtitle={assignedTrip ? `${assignedTrip.busCode} • ${assignedTrip.routeCode}` : undefined}
@@ -71,17 +83,8 @@ export function StudentDetailsScreen({ route, navigation }: Props) {
           ) : null}
         </View>
 
-        {feedback ? (
-          <View style={styles.successBanner}>
-            <Text style={styles.successText}>{feedback}</Text>
-          </View>
-        ) : null}
-
-        {actionError ? (
-          <View style={styles.errorBanner}>
-            <Text style={styles.errorText}>{actionError}</Text>
-          </View>
-        ) : null}
+        {feedback ? <StatusBanner message={feedback.message} tone={feedback.tone} /> : null}
+        {actionError ? <StatusBanner message={actionError} tone="danger" /> : null}
 
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Parent / Guardian Contact Info</Text>

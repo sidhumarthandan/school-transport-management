@@ -9,6 +9,7 @@ import { BoardingScreen } from '../../features/attendant/attendance/BoardingScre
 import { DeboardingScreen } from '../../features/attendant/attendance/DeboardingScreen';
 import { AttendantHomeScreen } from '../../features/attendant/dashboard/AttendantHomeScreen';
 import { SosScreen } from '../../features/attendant/emergency/SosScreen';
+import { AttendantRequestsScreen } from '../../features/attendant/requests/AttendantRequestsScreen';
 import { AttendantProvider, useAttendant } from '../../features/attendant/store/AttendantContext';
 import { StudentDetailsScreen } from '../../features/attendant/students/StudentDetailsScreen';
 import { StudentListScreen } from '../../features/attendant/students/StudentListScreen';
@@ -91,6 +92,7 @@ export function AttendantNavigator() {
         <Stack.Screen name="Deboarding" component={DeboardingScreen} />
         <Stack.Screen name="AttendanceSummary" component={AttendanceSummaryScreen} />
         <Stack.Screen name="AbsentList" component={AbsentListScreen} />
+        <Stack.Screen name="Requests" component={AttendantRequestsScreen} />
         <Stack.Screen name="SosEmergency" component={SosScreen} />
       </Stack.Navigator>
     </AttendantProvider>

@@ -1,6 +1,16 @@
 export const API_ENDPOINTS = {
   HOME: {
     PARENT: '/api/home/parent',
+    ATTENDANT: '/api/home/attendant',
+  },
+  ATTENDANT: {
+    DASHBOARD: '/api/transport/attendant/dashboard',
+    REQUESTS: '/api/transport/attendant/requests',
+    STUDENT_ATTENDANCE: (studentId: number) =>
+      `/api/transport/attendant/students/${studentId}/attendance`,
+    BULK_ATTENDANCE: '/api/transport/attendant/attendance/bulk',
+    SOS: '/api/transport/sos',
+    SOS_RESOLVE: (incidentId: number) => `/api/transport/sos/${incidentId}/resolve`,
   },
   PARENT: {
     CHILD_TRACKING: (childId: number) => `/api/parent/children/${childId}/tracking`,

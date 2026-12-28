@@ -3,11 +3,13 @@ import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Ionicons } from '@expo/vector-icons';
 import { COLORS, ROLE_THEMES } from '../../../core/theme/colors';
 import {
-  callPhoneNumber,
+  BannerTone,
+  CallParentChip,
+  getBoardingTone,
   ScreenTopBar,
+  StatusBanner,
   StudentStatusBadge,
 } from '../components/AttendantPrimitives';
 import { useAttendant } from '../store/AttendantContext';
@@ -21,7 +23,7 @@ export function AbsentListScreen() {
   const { assignedTrip, students, mutatingId, refreshing, refresh, markStudentStatus } =
     useAttendant();
 
-  const [message, setMessage] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ message: string; tone: BannerTone } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const absentStudents = useMemo(
@@ -41,9 +43,12 @@ export function AbsentListScreen() {
   ) => {
     try {
       setError(null);
-      setMessage(null);
+      setFeedback(null);
       await markStudentStatus(studentId, status, reason);
-      setMessage(`Updated student status to ${status}.`);
+      setFeedback({
+        message: `Updated student status to ${status}.`,
+        tone: status === 'absent' ? 'warning' : getBoardingTone(status),
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to update status');
     }
@@ -61,29 +66,21 @@ export function AbsentListScreen() {
           title="Absent & Not Boarded"
           subtitle={
             assignedTrip
-              ? `${assignedTrip.busCode} • ${absentStudents.length} absent / ${notBoardedStudents.length} pending`
+              ? `${assignedTrip.busCode} • ${absentStudents.length} absent • ${notBoardedStudents.length} pending`
               : 'Track absent students'
           }
           onBack={() => navigation.goBack()}
         />
 
-        {message ? (
-          <View style={styles.successBanner}>
-            <Text style={styles.successText}>{message}</Text>
-          </View>
-        ) : null}
-        {error ? (
-          <View style={styles.errorBanner}>
-            <Text style={styles.errorText}>{error}</Text>
-          </View>
-        ) : null}
+        {feedback ? <StatusBanner message={feedback.message} tone={feedback.tone} /> : null}
+        {error ? <StatusBanner message={error} tone="danger" /> : null}
 
         <Text style={styles.sectionTitle}>Marked Absent ({absentStudents.length})</Text>
         <View style={styles.list}>
           {absentStudents.map((student) => {
             const busy = mutatingId === student.id;
             return (
-              <View key={student.id} style={styles.card}>
+              <View key={student.id} style={[styles.card, styles.absentCard]}>
                 <TouchableOpacity
                   style={styles.rowBetween}
                   onPress={() => navigation.navigate('StudentDetails', { studentId: student.id })}
@@ -101,17 +98,10 @@ export function AbsentListScreen() {
                 </TouchableOpacity>
 
                 <View style={styles.footerRow}>
-                  {student.parentPhone ? (
-                    <TouchableOpacity
-                      style={styles.callChip}
-                      onPress={() => callPhoneNumber(student.parentPhone)}
-                    >
-                      <Ionicons name="call" size={14} color={COLORS.success} />
-                      <Text style={styles.callChipText}>
-                        Call {student.parentName || 'Parent'}
-                      </Text>
-                    </TouchableOpacity>
-                  ) : null}
+                  <CallParentChip
+                    phone={student.parentPhone}
+                    label={`Call ${student.parentName || 'Parent'}`}
+                  />
                   <TouchableOpacity
                     disabled={busy}
                     style={styles.actionChip}
@@ -153,15 +143,7 @@ export function AbsentListScreen() {
                 </TouchableOpacity>
 
                 <View style={styles.footerRow}>
-                  {student.parentPhone ? (
-                    <TouchableOpacity
-                      style={styles.callChip}
-                      onPress={() => callPhoneNumber(student.parentPhone)}
-                    >
-                      <Ionicons name="call" size={14} color={COLORS.success} />
-                      <Text style={styles.callChipText}>Call Parent</Text>
-                    </TouchableOpacity>
-                  ) : null}
+                  <CallParentChip phone={student.parentPhone} />
                   <TouchableOpacity
                     disabled={busy}
                     style={[
@@ -205,6 +187,10 @@ const styles = StyleSheet.create({
     padding: 14,
     borderWidth: 1,
     borderColor: COLORS.border,
+  },
+  absentCard: {
+    borderLeftWidth: 3,
+    borderLeftColor: COLORS.danger,
   },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   name: { color: COLORS.text, fontSize: 15, fontWeight: '800' },

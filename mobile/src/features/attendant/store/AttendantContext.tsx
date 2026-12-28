@@ -1,13 +1,26 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { attendantApi } from '../services/attendantApi';
+import React, { createContext, useCallback, useContext, useEffect } from 'react';
+import { useAppDispatch, useAppSelector } from '../../../store/hooks';
+import { useAuth } from '../../../store/authStore';
 import {
   AssignedTrip,
   AttendanceSummary,
+  AttendantRequestsSummary,
   AttendantStudent,
+  AttendantTransportRequest,
   BoardingStatus,
   RouteStop,
   SosIncident,
 } from '../types/attendant.types';
+import {
+  bulkAttendanceThunk,
+  clearAttendantState,
+  createSosThunk,
+  fetchAttendantDashboard,
+  fetchAttendantRequestsThunk,
+  resolveSosThunk,
+  selectAttendantState,
+  updateStudentAttendanceThunk,
+} from './slices/attendantSlice';
 
 interface AttendantContextValue {
   assignedTrip: AssignedTrip | null;
@@ -15,12 +28,16 @@ interface AttendantContextValue {
   students: AttendantStudent[];
   summary: AttendanceSummary;
   incidents: SosIncident[];
+  requests: AttendantTransportRequest[];
+  requestsSummary: AttendantRequestsSummary;
+  requestsLoading: boolean;
   emergencyPhone: string;
   loading: boolean;
   refreshing: boolean;
   mutatingId: number | null;
   error: string | null;
   refresh: () => Promise<void>;
+  refreshRequests: () => Promise<void>;
   markStudentStatus: (
     studentId: number,
     status: BoardingStatus,
@@ -36,83 +53,77 @@ interface AttendantContextValue {
   resolveSos: (incidentId: number) => Promise<void>;
 }
 
-const EMPTY_SUMMARY: AttendanceSummary = {
-  total: 0,
-  boarded: 0,
-  pending: 0,
-  dropped: 0,
-  absent: 0,
-};
-
 const AttendantContext = createContext<AttendantContextValue | undefined>(undefined);
 
+async function unwrapOrThrowError<T>(promise: Promise<T>, fallback: string): Promise<T> {
+  try {
+    return await promise;
+  } catch (err) {
+    if (err instanceof Error) throw err;
+    throw new Error(typeof err === 'string' && err.trim() ? err : fallback);
+  }
+}
+
 export function AttendantProvider({ children }: { children: React.ReactNode }) {
-  const [assignedTrip, setAssignedTrip] = useState<AssignedTrip | null>(null);
-  const [stops, setStops] = useState<RouteStop[]>([]);
-  const [students, setStudents] = useState<AttendantStudent[]>([]);
-  const [summary, setSummary] = useState<AttendanceSummary>(EMPTY_SUMMARY);
-  const [incidents, setIncidents] = useState<SosIncident[]>([]);
-  const [emergencyPhone, setEmergencyPhone] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [mutatingId, setMutatingId] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const loadDashboard = useCallback(async (isRefresh = false) => {
-    try {
-      setError(null);
-      if (isRefresh) setRefreshing(true);
-      else setLoading(true);
-
-      const data = await attendantApi.getDashboard();
-      setAssignedTrip(data.assignedTrip);
-      setStops(data.stops);
-      setStudents(data.students);
-      setSummary(data.summary);
-      setIncidents(data.incidents);
-      setEmergencyPhone(data.emergencyPhone);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load attendant data');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
+  const dispatch = useAppDispatch();
+  const { user } = useAuth();
+  const state = useAppSelector(selectAttendantState);
 
   useEffect(() => {
-    loadDashboard(false);
-  }, [loadDashboard]);
+    if (!user?.id) {
+      dispatch(clearAttendantState());
+      return;
+    }
+
+    void dispatch(fetchAttendantDashboard({ isRefresh: false }));
+    void dispatch(fetchAttendantRequestsThunk());
+
+    return () => {
+      dispatch(clearAttendantState());
+    };
+  }, [dispatch, user?.id]);
+
+  const refresh = useCallback(async () => {
+    await Promise.all([
+      dispatch(fetchAttendantDashboard({ isRefresh: true })),
+      dispatch(fetchAttendantRequestsThunk()),
+    ]);
+  }, [dispatch]);
+
+  const refreshRequests = useCallback(async () => {
+    await dispatch(fetchAttendantRequestsThunk());
+  }, [dispatch]);
 
   const markStudentStatus = useCallback(
     async (studentId: number, status: BoardingStatus, absentReason?: string) => {
-      try {
-        setMutatingId(studentId);
-        setError(null);
-        const res = await attendantApi.updateStudentAttendance(studentId, status, absentReason);
-        if (res.student) {
-          setStudents((prev) => prev.map((s) => (s.id === studentId ? res.student! : s)));
-        }
-        setSummary(res.summary);
-      } finally {
-        setMutatingId(null);
-      }
+      await unwrapOrThrowError(
+        dispatch(
+          updateStudentAttendanceThunk({ studentId, status, absentReason })
+        ).unwrap(),
+        'Unable to update student attendance'
+      );
     },
-    []
+    [dispatch]
   );
 
-  const boardAllAtStop = useCallback(async (stopId: number) => {
-    const res = await attendantApi.bulkAttendance('board_stop', stopId);
-    setStudents(res.students);
-    setSummary(res.summary);
-    return res.message;
-  }, []);
+  const boardAllAtStop = useCallback(
+    async (stopId: number) => {
+      const res = await unwrapOrThrowError(
+        dispatch(bulkAttendanceThunk({ action: 'board_stop', stopId })).unwrap(),
+        'Unable to board students at stop'
+      );
+      return res.message;
+    },
+    [dispatch]
+  );
 
   const deboardAllBoarded = useCallback(async () => {
-    const res = await attendantApi.bulkAttendance('drop_all');
-    setStudents(res.students);
-    setSummary(res.summary);
+    const res = await unwrapOrThrowError(
+      dispatch(bulkAttendanceThunk({ action: 'drop_all' })).unwrap(),
+      'Unable to deboard students'
+    );
     return res.message;
-  }, []);
+  }, [dispatch]);
 
   const sendSos = useCallback(
     async (payload: {
@@ -120,38 +131,49 @@ export function AttendantProvider({ children }: { children: React.ReactNode }) {
       description?: string;
       severity?: 'sos' | 'high' | 'medium';
     }) => {
-      const res = await attendantApi.createSos({
-        ...payload,
-        tripId: assignedTrip?.id,
-        busCode: assignedTrip?.busCode,
-      });
-      setIncidents((prev) => [res.incident, ...prev]);
+      const res = await unwrapOrThrowError(
+        dispatch(
+          createSosThunk({
+            ...payload,
+            tripId: state.assignedTrip?.id,
+            busCode: state.assignedTrip?.busCode,
+          })
+        ).unwrap(),
+        'Unable to send SOS alert'
+      );
       return res.message;
     },
-    [assignedTrip]
+    [dispatch, state.assignedTrip?.id, state.assignedTrip?.busCode]
   );
 
-  const resolveSos = useCallback(async (incidentId: number) => {
-    await attendantApi.resolveSos(incidentId);
-    setIncidents((prev) =>
-      prev.map((item) => (item.id === incidentId ? { ...item, status: 'resolved' } : item))
-    );
-  }, []);
+  const resolveSos = useCallback(
+    async (incidentId: number) => {
+      await unwrapOrThrowError(
+        dispatch(resolveSosThunk(incidentId)).unwrap(),
+        'Unable to resolve SOS alert'
+      );
+    },
+    [dispatch]
+  );
 
   return (
     <AttendantContext.Provider
       value={{
-        assignedTrip,
-        stops,
-        students,
-        summary,
-        incidents,
-        emergencyPhone,
-        loading,
-        refreshing,
-        mutatingId,
-        error,
-        refresh: () => loadDashboard(true),
+        assignedTrip: state.assignedTrip,
+        stops: state.stops,
+        students: state.students,
+        summary: state.summary,
+        incidents: state.incidents,
+        requests: state.requests,
+        requestsSummary: state.requestsSummary,
+        requestsLoading: state.requestsLoading,
+        emergencyPhone: state.emergencyPhone,
+        loading: state.loading,
+        refreshing: state.refreshing,
+        mutatingId: state.mutatingId,
+        error: state.error,
+        refresh,
+        refreshRequests,
         markStudentStatus,
         boardAllAtStop,
         deboardAllBoarded,

@@ -1,4 +1,5 @@
 import { configureStore } from '@reduxjs/toolkit';
+import attendantReducer from '../features/attendant/store/slices/attendantSlice';
 import parentConsentReducer from '../features/parent/store/slices/parentConsentSlice';
 import parentLeaveRequestsReducer from '../features/parent/store/slices/parentLeaveRequestsSlice';
 import parentPreferencesReducer from '../features/parent/store/slices/parentPreferencesSlice';
@@ -7,6 +8,7 @@ import parentTrackingReducer from '../features/parent/store/slices/parentTrackin
 
 export const store = configureStore({
   reducer: {
+    attendant: attendantReducer,
     parentPreferences: parentPreferencesReducer,
     parentConsent: parentConsentReducer,
     parentTracking: parentTrackingReducer,

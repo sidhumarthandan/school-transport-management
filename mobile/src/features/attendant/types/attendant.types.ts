@@ -73,6 +73,46 @@ export interface StaffDashboardResponse {
   emergencyPhone: string;
 }
 
+export type TransportRequestType = 'leave' | 'pickup_change';
+export type TransportRequestStatus = 'pending' | 'confirmed' | 'approved' | 'rejected' | 'cancelled';
+
+export interface AttendantTransportRequest {
+  id: number;
+  studentId: number;
+  studentName: string;
+  gradeSection: string;
+  stopName: string | null;
+  stopOrder: number | null;
+  parentName: string;
+  parentPhone: string;
+  type: TransportRequestType;
+  tripsAffected: 'Both' | 'Morning Only' | 'Afternoon Only';
+  status: TransportRequestStatus;
+  startDate: string;
+  endDate: string;
+  effectiveDate: string;
+  temporaryStop: string | null;
+  authorizedReceiver: string | null;
+  reason: string;
+  adminRemarks: string | null;
+  createdAt: string;
+  isToday: boolean;
+}
+
+export interface AttendantRequestsSummary {
+  total: number;
+  todayCount: number;
+  leaveCount: number;
+  stopChangeCount: number;
+  approvedCount: number;
+  pendingCount: number;
+}
+
+export interface AttendantRequestsResponse {
+  requests: AttendantTransportRequest[];
+  summary: AttendantRequestsSummary;
+}
+
 export type AttendantStackParamList = {
   AttendantTabs: undefined;
   StudentList: undefined;
@@ -81,5 +121,6 @@ export type AttendantStackParamList = {
   Deboarding: undefined;
   AttendanceSummary: undefined;
   AbsentList: undefined;
+  Requests: undefined;
   SosEmergency: undefined;
 };
