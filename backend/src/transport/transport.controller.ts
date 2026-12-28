@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { CurrentUser, Roles } from '../common/decorators/auth.decorators';
 import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
@@ -12,8 +12,11 @@ export class TransportController {
 
   @Get('attendant/dashboard')
   @Roles('attendant', 'driver', 'admin')
-  getStaffDashboard(@CurrentUser() user: AuthTokenPayload) {
-    return this.transportService.getStaffDashboard(user);
+  getStaffDashboard(
+    @CurrentUser() user: AuthTokenPayload,
+    @Query('tripType') tripType?: string
+  ) {
+    return this.transportService.getStaffDashboard(user, tripType);
   }
 
   @Get('attendant/requests')

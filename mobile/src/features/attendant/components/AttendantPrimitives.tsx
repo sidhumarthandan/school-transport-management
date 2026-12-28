@@ -9,6 +9,15 @@ import {
   BoardingStatus,
 } from '../types/attendant.types';
 
+export function isRequestForTripType(
+  tripsAffected: 'Both' | 'Morning Only' | 'Afternoon Only',
+  tripType: 'morning_pickup' | 'afternoon_drop'
+): boolean {
+  if (tripsAffected === 'Both') return true;
+  if (tripType === 'morning_pickup') return tripsAffected === 'Morning Only';
+  return tripsAffected === 'Afternoon Only';
+}
+
 export function isRequestCompletedToday(
   req: AttendantTransportRequest,
   student?: AttendantStudent

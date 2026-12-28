@@ -10,14 +10,33 @@ import { AuthTokenPayload } from '../common/types/auth.types';
 import { parseZod } from '../common/utils/zod';
 import { DatabaseService } from '../database/database.service';
 
+export type TripSessionType = 'morning_pickup' | 'afternoon_drop';
+
+const tripTypeSchema = z.enum(['morning_pickup', 'afternoon_drop']);
+
+function getDefaultTripType(): TripSessionType {
+  const now = new Date();
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  return minutes < 12 * 60 + 30 ? 'morning_pickup' : 'afternoon_drop';
+}
+
+function normalizeTripType(raw?: string | null): TripSessionType {
+  if (raw === 'morning_pickup' || raw === 'afternoon_drop') return raw;
+  return getDefaultTripType();
+}
+
 const attendanceSchema = z.object({
   status: z.enum(['pending', 'boarded', 'dropped', 'absent']),
   absentReason: z.string().trim().max(255).optional(),
+  tripType: tripTypeSchema.optional(),
+  dropStopName: z.string().trim().max(160).optional(),
+  receiverName: z.string().trim().max(160).optional(),
 });
 
 const bulkAttendanceSchema = z.object({
-  action: z.enum(['board_stop', 'drop_all']),
+  action: z.enum(['board_stop', 'board_all', 'drop_all']),
   stopId: z.number().int().positive().optional(),
+  tripType: tripTypeSchema.optional(),
 });
 
 const createSosSchema = z.object({
@@ -85,12 +104,21 @@ export class TransportService {
     return rows[0] ?? null;
   }
 
-  private async loadRouteStudents(schoolId: number, routeId: number) {
+  private async loadRouteStudents(
+    schoolId: number,
+    routeId: number,
+    tripId: number,
+    tripType: TripSessionType
+  ) {
     const students = await this.db.query<RowDataPacket[]>(
       `SELECT s.id, s.full_name AS fullName, s.grade_section AS gradeSection,
-              s.boarding_status AS boardingStatus, s.eta_minutes AS etaMinutes,
-              s.boarded_at AS boardedAt, s.dropped_at AS droppedAt,
-              s.absent_reason AS absentReason,
+              COALESCE(sta.status, 'pending') AS boardingStatus,
+              s.eta_minutes AS etaMinutes,
+              sta.boarded_at AS boardedAt,
+              sta.dropped_at AS droppedAt,
+              sta.absent_reason AS absentReason,
+              sta.drop_stop_name AS dropStopName,
+              sta.receiver_name AS receiverName,
               s.parent_id AS parentId,
               COALESCE(NULLIF(s.parent_name, ''), pu.full_name, '') AS parentName,
               COALESCE(NULLIF(s.parent_phone, ''), pu.phone, '') AS parentPhone,
@@ -100,9 +128,14 @@ export class TransportService {
        FROM students s
        JOIN route_stops rs ON rs.id = s.pickup_stop_id
        LEFT JOIN users pu ON pu.id = s.parent_id
+       LEFT JOIN student_trip_attendance sta
+         ON sta.student_id = s.id
+        AND sta.trip_id = ?
+        AND sta.trip_type = ?
+        AND sta.attendance_date = CURDATE()
        WHERE s.school_id = ? AND s.route_id = ?
        ORDER BY rs.stop_order ASC, s.full_name ASC`,
-      [schoolId, routeId]
+      [tripId, tripType, schoolId, routeId]
     );
 
     const summary = students.reduce(
@@ -120,8 +153,10 @@ export class TransportService {
     return { students, summary };
   }
 
-  async getStaffDashboard(user: AuthTokenPayload) {
+  async getStaffDashboard(user: AuthTokenPayload, rawTripType?: string) {
     const trip = await this.resolveAssignedTrip(user);
+    const defaultTripType = getDefaultTripType();
+    const activeTripType = normalizeTripType(rawTripType);
 
     const [schoolRow] = await this.db.query<RowDataPacket[]>(
       'SELECT name AS schoolName, emergency_phone AS emergencyPhone FROM schools WHERE id = ? LIMIT 1',
@@ -131,6 +166,8 @@ export class TransportService {
     if (!trip) {
       return {
         assignedTrip: null,
+        tripType: activeTripType,
+        defaultTripType,
         stops: [],
         students: [],
         summary: { total: 0, boarded: 0, pending: 0, dropped: 0, absent: 0 },
@@ -147,7 +184,7 @@ export class TransportService {
          ORDER BY stop_order ASC, id ASC`,
         [trip.routeId]
       ),
-      this.loadRouteStudents(user.schoolId, trip.routeId),
+      this.loadRouteStudents(user.schoolId, trip.routeId, trip.id, activeTripType),
       this.db.query<RowDataPacket[]>(
         `SELECT i.id, i.severity, i.title, i.description, i.bus_code AS busCode,
                 i.status, i.created_at AS createdAt, u.full_name AS reporterName
@@ -161,7 +198,9 @@ export class TransportService {
     ]);
 
     return {
-      assignedTrip: trip,
+      assignedTrip: { ...trip, tripType: activeTripType },
+      tripType: activeTripType,
+      defaultTripType,
       stops,
       students: roster.students,
       summary: roster.summary,
@@ -181,9 +220,10 @@ export class TransportService {
     }
 
     const data = parseZod(attendanceSchema, body, 'Invalid attendance update');
+    const activeTripType = normalizeTripType(data.tripType);
 
     const rows = await this.db.query<RowDataPacket[]>(
-      `SELECT id, route_id AS routeId, boarding_status AS boardingStatus, full_name AS fullName
+      `SELECT id, route_id AS routeId, full_name AS fullName
        FROM students
        WHERE id = ? AND school_id = ?
        LIMIT 1`,
@@ -194,71 +234,145 @@ export class TransportService {
       throw new NotFoundException('Student not found');
     }
 
-    if (user.role !== 'admin') {
-      const trip = await this.resolveAssignedTrip(user);
-      if (!trip || Number(trip.routeId) !== Number(student.routeId)) {
-        throw new ForbiddenException('Student is not on your assigned bus route.');
-      }
+    const trip = await this.resolveAssignedTrip(user);
+    if (user.role !== 'admin' && (!trip || Number(trip.routeId) !== Number(student.routeId))) {
+      throw new ForbiddenException('Student is not on your assigned bus route.');
     }
 
-    if (data.status === 'dropped' && student.boardingStatus === 'absent') {
+    let resolvedTripId = trip?.id ?? null;
+    if (!resolvedTripId) {
+      const [routeTrip] = await this.db.query<RowDataPacket[]>(
+        `SELECT id FROM trips WHERE school_id = ? AND route_id = ? ORDER BY id DESC LIMIT 1`,
+        [user.schoolId, student.routeId]
+      );
+      resolvedTripId = routeTrip?.id ?? null;
+    }
+    if (!resolvedTripId) {
+      throw new NotFoundException('No active trip found for this student route.');
+    }
+
+    const [existingAttendance] = await this.db.query<RowDataPacket[]>(
+      `SELECT status FROM student_trip_attendance
+       WHERE student_id = ? AND trip_id = ? AND trip_type = ? AND attendance_date = CURDATE()
+       LIMIT 1`,
+      [studentId, resolvedTripId, activeTripType]
+    );
+    const currentStatus = String(existingAttendance?.status || 'pending');
+
+    if (data.status === 'dropped' && currentStatus === 'absent') {
       throw new BadRequestException('Cannot mark an absent student as deboarded.');
     }
 
     if (data.status === 'boarded') {
       await this.db.execute(
+        `INSERT INTO student_trip_attendance
+           (school_id, trip_id, student_id, trip_type, attendance_date, status, boarded_at, dropped_at, absent_reason, marked_by)
+         VALUES (?, ?, ?, ?, CURDATE(), 'boarded', NOW(), NULL, NULL, ?)
+         ON DUPLICATE KEY UPDATE
+           status = 'boarded',
+           boarded_at = COALESCE(boarded_at, NOW()),
+           dropped_at = NULL,
+           absent_reason = NULL,
+           marked_by = VALUES(marked_by)`,
+        [user.schoolId, resolvedTripId, studentId, activeTripType, user.userId]
+      );
+      await this.db.execute(
         `UPDATE students
-         SET boarding_status = 'boarded',
-             boarded_at = COALESCE(boarded_at, NOW()),
-             dropped_at = NULL,
-             absent_reason = NULL
+         SET boarding_status = 'boarded', boarded_at = COALESCE(boarded_at, NOW()), dropped_at = NULL, absent_reason = NULL
          WHERE id = ? AND school_id = ?`,
         [studentId, user.schoolId]
       );
     } else if (data.status === 'dropped') {
       await this.db.execute(
+        `INSERT INTO student_trip_attendance
+           (school_id, trip_id, student_id, trip_type, attendance_date, status, boarded_at, dropped_at, drop_stop_name, receiver_name, absent_reason, marked_by)
+         VALUES (?, ?, ?, ?, CURDATE(), 'dropped', NOW(), NOW(), ?, ?, NULL, ?)
+         ON DUPLICATE KEY UPDATE
+           status = 'dropped',
+           boarded_at = COALESCE(boarded_at, NOW()),
+           dropped_at = NOW(),
+           drop_stop_name = VALUES(drop_stop_name),
+           receiver_name = VALUES(receiver_name),
+           absent_reason = NULL,
+           marked_by = VALUES(marked_by)`,
+        [
+          user.schoolId,
+          resolvedTripId,
+          studentId,
+          activeTripType,
+          data.dropStopName || null,
+          data.receiverName || null,
+          user.userId,
+        ]
+      );
+      await this.db.execute(
         `UPDATE students
-         SET boarding_status = 'dropped',
-             boarded_at = COALESCE(boarded_at, NOW()),
-             dropped_at = NOW(),
-             absent_reason = NULL
+         SET boarding_status = 'dropped', boarded_at = COALESCE(boarded_at, NOW()), dropped_at = NOW(), absent_reason = NULL
          WHERE id = ? AND school_id = ?`,
         [studentId, user.schoolId]
       );
     } else if (data.status === 'absent') {
+      const reason = data.absentReason || 'Not present at stop';
+      await this.db.execute(
+        `INSERT INTO student_trip_attendance
+           (school_id, trip_id, student_id, trip_type, attendance_date, status, boarded_at, dropped_at, absent_reason, marked_by)
+         VALUES (?, ?, ?, ?, CURDATE(), 'absent', NULL, NULL, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           status = 'absent',
+           boarded_at = NULL,
+           dropped_at = NULL,
+           absent_reason = VALUES(absent_reason),
+           marked_by = VALUES(marked_by)`,
+        [user.schoolId, resolvedTripId, studentId, activeTripType, reason, user.userId]
+      );
       await this.db.execute(
         `UPDATE students
-         SET boarding_status = 'absent',
-             boarded_at = NULL,
-             dropped_at = NULL,
-             absent_reason = ?
+         SET boarding_status = 'absent', boarded_at = NULL, dropped_at = NULL, absent_reason = ?
          WHERE id = ? AND school_id = ?`,
-        [data.absentReason || 'Not present at stop', studentId, user.schoolId]
+        [reason, studentId, user.schoolId]
       );
     } else {
       await this.db.execute(
+        `INSERT INTO student_trip_attendance
+           (school_id, trip_id, student_id, trip_type, attendance_date, status, boarded_at, dropped_at, drop_stop_name, receiver_name, absent_reason, marked_by)
+         VALUES (?, ?, ?, ?, CURDATE(), 'pending', NULL, NULL, NULL, NULL, NULL, ?)
+         ON DUPLICATE KEY UPDATE
+           status = 'pending',
+           boarded_at = NULL,
+           dropped_at = NULL,
+           drop_stop_name = NULL,
+           receiver_name = NULL,
+           absent_reason = NULL,
+           marked_by = VALUES(marked_by)`,
+        [user.schoolId, resolvedTripId, studentId, activeTripType, user.userId]
+      );
+      await this.db.execute(
         `UPDATE students
-         SET boarding_status = 'pending',
-             boarded_at = NULL,
-             dropped_at = NULL,
-             absent_reason = NULL
+         SET boarding_status = 'pending', boarded_at = NULL, dropped_at = NULL, absent_reason = NULL
          WHERE id = ? AND school_id = ?`,
         [studentId, user.schoolId]
       );
     }
 
-    const roster = await this.loadRouteStudents(user.schoolId, Number(student.routeId));
+    const roster = await this.loadRouteStudents(
+      user.schoolId,
+      Number(student.routeId),
+      resolvedTripId,
+      activeTripType
+    );
     const updatedStudent = roster.students.find((s) => Number(s.id) === studentId) || null;
 
     return {
       message: `${student.fullName} marked as ${data.status}.`,
       student: updatedStudent,
       summary: roster.summary,
+      tripType: activeTripType,
     };
   }
 
   async bulkAttendance(user: AuthTokenPayload, body: unknown) {
     const data = parseZod(bulkAttendanceSchema, body, 'Invalid bulk attendance request');
+    const activeTripType = normalizeTripType(data.tripType);
     const trip = await this.resolveAssignedTrip(user);
     if (!trip) {
       throw new NotFoundException('No active trip assigned.');
@@ -269,36 +383,123 @@ export class TransportService {
       if (!data.stopId) {
         throw new BadRequestException('stopId is required for stop boarding.');
       }
-      const res = await this.db.execute(
-        `UPDATE students
-         SET boarding_status = 'boarded',
+      const pendingRows = await this.db.query<RowDataPacket[]>(
+        `SELECT s.id
+         FROM students s
+         LEFT JOIN student_trip_attendance sta
+           ON sta.student_id = s.id
+          AND sta.trip_id = ?
+          AND sta.trip_type = ?
+          AND sta.attendance_date = CURDATE()
+         WHERE s.school_id = ? AND s.route_id = ? AND s.pickup_stop_id = ?
+           AND COALESCE(sta.status, 'pending') = 'pending'`,
+        [trip.id, activeTripType, user.schoolId, trip.routeId, data.stopId]
+      );
+
+      for (const row of pendingRows) {
+        await this.db.execute(
+          `INSERT INTO student_trip_attendance
+             (school_id, trip_id, student_id, trip_type, attendance_date, status, boarded_at, dropped_at, absent_reason, marked_by)
+           VALUES (?, ?, ?, ?, CURDATE(), 'boarded', NOW(), NULL, NULL, ?)
+           ON DUPLICATE KEY UPDATE
+             status = 'boarded',
              boarded_at = COALESCE(boarded_at, NOW()),
              dropped_at = NULL,
-             absent_reason = NULL
-         WHERE school_id = ? AND route_id = ? AND pickup_stop_id = ? AND boarding_status = 'pending'`,
-        [user.schoolId, trip.routeId, data.stopId]
+             absent_reason = NULL,
+             marked_by = VALUES(marked_by)`,
+          [user.schoolId, trip.id, row.id, activeTripType, user.userId]
+        );
+        await this.db.execute(
+          `UPDATE students
+           SET boarding_status = 'boarded', boarded_at = COALESCE(boarded_at, NOW()), dropped_at = NULL, absent_reason = NULL
+           WHERE id = ? AND school_id = ?`,
+          [row.id, user.schoolId]
+        );
+        updatedCount += 1;
+      }
+    } else if (data.action === 'board_all') {
+      const pendingRows = await this.db.query<RowDataPacket[]>(
+        `SELECT s.id
+         FROM students s
+         LEFT JOIN student_trip_attendance sta
+           ON sta.student_id = s.id
+          AND sta.trip_id = ?
+          AND sta.trip_type = ?
+          AND sta.attendance_date = CURDATE()
+         WHERE s.school_id = ? AND s.route_id = ?
+           AND COALESCE(sta.status, 'pending') = 'pending'`,
+        [trip.id, activeTripType, user.schoolId, trip.routeId]
       );
-      updatedCount = res.affectedRows;
+
+      for (const row of pendingRows) {
+        await this.db.execute(
+          `INSERT INTO student_trip_attendance
+             (school_id, trip_id, student_id, trip_type, attendance_date, status, boarded_at, dropped_at, absent_reason, marked_by)
+           VALUES (?, ?, ?, ?, CURDATE(), 'boarded', NOW(), NULL, NULL, ?)
+           ON DUPLICATE KEY UPDATE
+             status = 'boarded',
+             boarded_at = COALESCE(boarded_at, NOW()),
+             dropped_at = NULL,
+             absent_reason = NULL,
+             marked_by = VALUES(marked_by)`,
+          [user.schoolId, trip.id, row.id, activeTripType, user.userId]
+        );
+        await this.db.execute(
+          `UPDATE students
+           SET boarding_status = 'boarded', boarded_at = COALESCE(boarded_at, NOW()), dropped_at = NULL, absent_reason = NULL
+           WHERE id = ? AND school_id = ?`,
+          [row.id, user.schoolId]
+        );
+        updatedCount += 1;
+      }
     } else {
-      const res = await this.db.execute(
-        `UPDATE students
-         SET boarding_status = 'dropped',
-             dropped_at = NOW()
-         WHERE school_id = ? AND route_id = ? AND boarding_status = 'boarded'`,
-        [user.schoolId, trip.routeId]
+      const boardedRows = await this.db.query<RowDataPacket[]>(
+        `SELECT sta.student_id AS id
+         FROM student_trip_attendance sta
+         JOIN students s ON s.id = sta.student_id
+         WHERE sta.school_id = ? AND s.route_id = ?
+           AND sta.trip_id = ? AND sta.trip_type = ?
+           AND sta.attendance_date = CURDATE()
+           AND sta.status = 'boarded'`,
+        [user.schoolId, trip.routeId, trip.id, activeTripType]
       );
-      updatedCount = res.affectedRows;
+
+      for (const row of boardedRows) {
+        await this.db.execute(
+          `UPDATE student_trip_attendance
+           SET status = 'dropped', dropped_at = NOW(), marked_by = ?
+           WHERE student_id = ? AND trip_id = ? AND trip_type = ? AND attendance_date = CURDATE()`,
+          [user.userId, row.id, trip.id, activeTripType]
+        );
+        await this.db.execute(
+          `UPDATE students SET boarding_status = 'dropped', dropped_at = NOW() WHERE id = ? AND school_id = ?`,
+          [row.id, user.schoolId]
+        );
+        updatedCount += 1;
+      }
     }
 
-    const roster = await this.loadRouteStudents(user.schoolId, trip.routeId);
+    const roster = await this.loadRouteStudents(
+      user.schoolId,
+      trip.routeId,
+      trip.id,
+      activeTripType
+    );
     return {
       message:
         data.action === 'board_stop'
           ? `Boarded ${updatedCount} pending student(s) at selected stop.`
+          : data.action === 'board_all'
+          ? `Boarded ${updatedCount} pending student(s) for ${
+              activeTripType === 'morning_pickup' ? 'morning pickup' : 'afternoon drop'
+            }.`
+          : activeTripType === 'morning_pickup'
+          ? `Dropped ${updatedCount} student(s) at school.`
           : `Deboarded ${updatedCount} boarded student(s).`,
       updatedCount,
       students: roster.students,
       summary: roster.summary,
+      tripType: activeTripType,
     };
   }
 

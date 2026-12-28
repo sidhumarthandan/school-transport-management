@@ -8,6 +8,7 @@ import { AppButton } from '../../../shared/components/UI';
 import {
   BannerTone,
   CallParentChip,
+  isRequestForTripType,
   ScreenTopBar,
   StatusBanner,
   StudentStatusBadge,
@@ -21,6 +22,7 @@ export function BoardingScreen() {
   const theme = ROLE_THEMES.attendant;
   const navigation = useNavigation<NavProp>();
   const {
+    tripType,
     assignedTrip,
     stops,
     students,
@@ -31,18 +33,27 @@ export function BoardingScreen() {
     refresh,
     markStudentStatus,
     boardAllAtStop,
+    boardAllPending,
   } = useAttendant();
+
+  const isMorning = tripType === 'morning_pickup';
 
   const todayRequestsByStudent = useMemo(() => {
     const map = new Map<number, typeof requests>();
     for (const req of requests) {
-      if (!req.isToday || (req.status !== 'approved' && req.status !== 'confirmed')) continue;
+      if (
+        !req.isToday ||
+        !isRequestForTripType(req.tripsAffected, tripType) ||
+        (req.status !== 'approved' && req.status !== 'confirmed')
+      ) {
+        continue;
+      }
       const list = map.get(req.studentId) || [];
       list.push(req);
       map.set(req.studentId, list);
     }
     return map;
-  }, [requests]);
+  }, [requests, tripType]);
 
   const [selectedStopId, setSelectedStopId] = useState<number | 'all'>('all');
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -66,14 +77,16 @@ export function BoardingScreen() {
   }, [students, selectedStopId]);
 
   const handleBulkBoard = async () => {
-    if (selectedStopId === 'all') return;
     try {
       setBulkBusy(true);
       setError(null);
-      const msg = await boardAllAtStop(selectedStopId);
+      const msg =
+        selectedStopId === 'all'
+          ? await boardAllPending()
+          : await boardAllAtStop(selectedStopId);
       setFeedback({ message: msg, tone: 'success' });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to board stop students');
+      setError(err instanceof Error ? err.message : 'Unable to board students');
     } finally {
       setBulkBusy(false);
     }
@@ -118,7 +131,7 @@ export function BoardingScreen() {
         }
       >
         <ScreenTopBar
-          title="Boarding Verification"
+          title={isMorning ? 'Morning Boarding' : 'School Boarding'}
           subtitle={
             assignedTrip
               ? `${assignedTrip.busCode} • ${summary.boarded} boarded • ${summary.pending} pending • ${summary.absent} absent`
@@ -168,6 +181,15 @@ export function BoardingScreen() {
           <View style={{ marginBottom: 14 }}>
             <AppButton
               title={`Board All Pending at Stop (${pendingAtSelectedStop})`}
+              color={COLORS.success}
+              loading={bulkBusy}
+              onPress={handleBulkBoard}
+            />
+          </View>
+        ) : !isMorning && selectedStopId === 'all' && summary.pending > 0 ? (
+          <View style={{ marginBottom: 14 }}>
+            <AppButton
+              title={`Board All at School (${summary.pending})`}
               color={COLORS.success}
               loading={bulkBusy}
               onPress={handleBulkBoard}

@@ -10,6 +10,7 @@ import {
   BoardingStatus,
   RouteStop,
   SosIncident,
+  TripSessionType,
 } from '../types/attendant.types';
 import {
   bulkAttendanceThunk,
@@ -23,6 +24,7 @@ import {
 } from './slices/attendantSlice';
 
 interface AttendantContextValue {
+  tripType: TripSessionType;
   assignedTrip: AssignedTrip | null;
   stops: RouteStop[];
   students: AttendantStudent[];
@@ -36,14 +38,17 @@ interface AttendantContextValue {
   refreshing: boolean;
   mutatingId: number | null;
   error: string | null;
+  switchTripType: (nextType: TripSessionType) => Promise<void>;
   refresh: () => Promise<void>;
   refreshRequests: () => Promise<void>;
   markStudentStatus: (
     studentId: number,
     status: BoardingStatus,
-    absentReason?: string
+    absentReason?: string,
+    extra?: { dropStopName?: string; receiverName?: string }
   ) => Promise<void>;
   boardAllAtStop: (stopId: number) => Promise<string>;
+  boardAllPending: () => Promise<string>;
   deboardAllBoarded: () => Promise<string>;
   sendSos: (payload: {
     title: string;
@@ -85,45 +90,78 @@ export function AttendantProvider({ children }: { children: React.ReactNode }) {
 
   const refresh = useCallback(async () => {
     await Promise.all([
-      dispatch(fetchAttendantDashboard({ isRefresh: true })),
+      dispatch(fetchAttendantDashboard({ isRefresh: true, tripType: state.tripType })),
       dispatch(fetchAttendantRequestsThunk()),
     ]);
-  }, [dispatch]);
+  }, [dispatch, state.tripType]);
+
+  const switchTripType = useCallback(
+    async (nextType: TripSessionType) => {
+      await dispatch(fetchAttendantDashboard({ isRefresh: true, tripType: nextType }));
+    },
+    [dispatch]
+  );
 
   const refreshRequests = useCallback(async () => {
     await dispatch(fetchAttendantRequestsThunk());
   }, [dispatch]);
 
   const markStudentStatus = useCallback(
-    async (studentId: number, status: BoardingStatus, absentReason?: string) => {
+    async (
+      studentId: number,
+      status: BoardingStatus,
+      absentReason?: string,
+      extra?: { dropStopName?: string; receiverName?: string }
+    ) => {
       await unwrapOrThrowError(
         dispatch(
-          updateStudentAttendanceThunk({ studentId, status, absentReason })
+          updateStudentAttendanceThunk({
+            studentId,
+            status,
+            absentReason,
+            tripType: state.tripType,
+            dropStopName: extra?.dropStopName,
+            receiverName: extra?.receiverName,
+          })
         ).unwrap(),
         'Unable to update student attendance'
       );
     },
-    [dispatch]
+    [dispatch, state.tripType]
   );
 
   const boardAllAtStop = useCallback(
     async (stopId: number) => {
       const res = await unwrapOrThrowError(
-        dispatch(bulkAttendanceThunk({ action: 'board_stop', stopId })).unwrap(),
+        dispatch(
+          bulkAttendanceThunk({ action: 'board_stop', stopId, tripType: state.tripType })
+        ).unwrap(),
         'Unable to board students at stop'
       );
       return res.message;
     },
-    [dispatch]
+    [dispatch, state.tripType]
   );
+
+  const boardAllPending = useCallback(async () => {
+    const res = await unwrapOrThrowError(
+      dispatch(
+        bulkAttendanceThunk({ action: 'board_all', tripType: state.tripType })
+      ).unwrap(),
+      'Unable to board pending students'
+    );
+    return res.message;
+  }, [dispatch, state.tripType]);
 
   const deboardAllBoarded = useCallback(async () => {
     const res = await unwrapOrThrowError(
-      dispatch(bulkAttendanceThunk({ action: 'drop_all' })).unwrap(),
+      dispatch(
+        bulkAttendanceThunk({ action: 'drop_all', tripType: state.tripType })
+      ).unwrap(),
       'Unable to deboard students'
     );
     return res.message;
-  }, [dispatch]);
+  }, [dispatch, state.tripType]);
 
   const sendSos = useCallback(
     async (payload: {
@@ -159,6 +197,7 @@ export function AttendantProvider({ children }: { children: React.ReactNode }) {
   return (
     <AttendantContext.Provider
       value={{
+        tripType: state.tripType,
         assignedTrip: state.assignedTrip,
         stops: state.stops,
         students: state.students,
@@ -172,10 +211,12 @@ export function AttendantProvider({ children }: { children: React.ReactNode }) {
         refreshing: state.refreshing,
         mutatingId: state.mutatingId,
         error: state.error,
+        switchTripType,
         refresh,
         refreshRequests,
         markStudentStatus,
         boardAllAtStop,
+        boardAllPending,
         deboardAllBoarded,
         sendSos,
         resolveSos,

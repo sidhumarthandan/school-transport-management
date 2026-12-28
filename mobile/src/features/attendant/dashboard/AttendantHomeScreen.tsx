@@ -17,6 +17,7 @@ import { RoleHeader, StatusBadge } from '../../../shared/components/UI';
 import {
   callPhoneNumber,
   isRequestCompletedToday,
+  isRequestForTripType,
   StatusBanner,
   StudentStatusBadge,
 } from '../components/AttendantPrimitives';
@@ -45,6 +46,8 @@ export function AttendantHomeScreen() {
   const theme = ROLE_THEMES.attendant;
   const navigation = useNavigation<NavProp>();
   const {
+    tripType,
+    switchTripType,
     assignedTrip,
     students,
     summary,
@@ -76,6 +79,7 @@ export function AttendantHomeScreen() {
 
       for (const req of requests) {
         if (!req.isToday) continue;
+        if (!isRequestForTripType(req.tripsAffected, tripType)) continue;
         const student = studentById.get(req.studentId);
         if (isRequestCompletedToday(req, student)) continue;
 
@@ -94,7 +98,7 @@ export function AttendantHomeScreen() {
         activeStopCount: stops,
         todayRequestTypeByStudent: typeMap,
       };
-    }, [requests, students]);
+    }, [requests, students, tripType]);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -116,6 +120,58 @@ export function AttendantHomeScreen() {
           <StatusBanner message={error} tone="danger" />
         ) : assignedTrip ? (
           <>
+            {/* Trip Session Switcher */}
+            <View style={styles.sessionBar}>
+              <TouchableOpacity
+                style={[
+                  styles.sessionBtn,
+                  tripType === 'morning_pickup' && {
+                    backgroundColor: `${theme.accent}26`,
+                    borderColor: theme.accent,
+                  },
+                ]}
+                onPress={() => void switchTripType('morning_pickup')}
+              >
+                <Ionicons
+                  name="sunny-outline"
+                  size={15}
+                  color={tripType === 'morning_pickup' ? theme.accent : COLORS.textMuted}
+                />
+                <Text
+                  style={[
+                    styles.sessionBtnText,
+                    tripType === 'morning_pickup' && { color: COLORS.text },
+                  ]}
+                >
+                  Morning Pickup
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.sessionBtn,
+                  tripType === 'afternoon_drop' && {
+                    backgroundColor: `${COLORS.info}26`,
+                    borderColor: COLORS.info,
+                  },
+                ]}
+                onPress={() => void switchTripType('afternoon_drop')}
+              >
+                <Ionicons
+                  name="partly-sunny-outline"
+                  size={15}
+                  color={tripType === 'afternoon_drop' ? '#93C5FD' : COLORS.textMuted}
+                />
+                <Text
+                  style={[
+                    styles.sessionBtnText,
+                    tripType === 'afternoon_drop' && { color: COLORS.text },
+                  ]}
+                >
+                  Afternoon Drop
+                </Text>
+              </TouchableOpacity>
+            </View>
+
             {/* Hero Active Trip Card */}
             <View style={[styles.tripCard, { borderColor: `${theme.accent}55` }]}>
               <View style={styles.rowBetween}>
@@ -439,6 +495,29 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLORS.bg },
   container: { padding: 16, paddingBottom: 32 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+
+  sessionBar: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 12,
+  },
+  sessionBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 38,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+  },
+  sessionBtnText: {
+    color: COLORS.textMuted,
+    fontSize: 12,
+    fontWeight: '800',
+  },
 
   tripCard: {
     backgroundColor: COLORS.surface,

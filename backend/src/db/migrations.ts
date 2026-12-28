@@ -236,5 +236,29 @@ export async function ensureSchemaUpgrades(db: Queryable): Promise<void> {
     );`
   );
 
+  await db.query(
+    `CREATE TABLE IF NOT EXISTS student_trip_attendance (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      school_id INT NOT NULL,
+      trip_id INT NOT NULL,
+      student_id INT NOT NULL,
+      trip_type ENUM('morning_pickup', 'afternoon_drop') NOT NULL,
+      attendance_date DATE NOT NULL,
+      status ENUM('pending', 'boarded', 'dropped', 'absent') NOT NULL DEFAULT 'pending',
+      boarded_at DATETIME NULL,
+      dropped_at DATETIME NULL,
+      drop_stop_name VARCHAR(160) NULL,
+      receiver_name VARCHAR(160) NULL,
+      absent_reason VARCHAR(255) NULL,
+      marked_by INT NULL,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY uq_sta_day (student_id, trip_id, trip_type, attendance_date),
+      INDEX idx_sta_trip_date (trip_id, trip_type, attendance_date),
+      CONSTRAINT fk_sta_school FOREIGN KEY (school_id) REFERENCES schools(id) ON DELETE CASCADE,
+      CONSTRAINT fk_sta_trip FOREIGN KEY (trip_id) REFERENCES trips(id) ON DELETE CASCADE,
+      CONSTRAINT fk_sta_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE
+    );`
+  );
+
   await migrateLegacyUserRoles(db);
 }

@@ -11,9 +11,18 @@ import {
   RouteStop,
   SosIncident,
   StaffDashboardResponse,
+  TripSessionType,
 } from '../../types/attendant.types';
 
+function getClientDefaultTripType(): TripSessionType {
+  const now = new Date();
+  return now.getHours() * 60 + now.getMinutes() < 12 * 60 + 30
+    ? 'morning_pickup'
+    : 'afternoon_drop';
+}
+
 export interface AttendantState {
+  tripType: TripSessionType;
   assignedTrip: AssignedTrip | null;
   stops: RouteStop[];
   students: AttendantStudent[];
@@ -47,6 +56,7 @@ const EMPTY_REQUESTS_SUMMARY: AttendantRequestsSummary = {
 };
 
 const initialState: AttendantState = {
+  tripType: getClientDefaultTripType(),
   assignedTrip: null,
   stops: [],
   students: [],
@@ -64,11 +74,11 @@ const initialState: AttendantState = {
 
 export const fetchAttendantDashboard = createAsyncThunk<
   StaffDashboardResponse,
-  { isRefresh?: boolean } | undefined,
+  { isRefresh?: boolean; tripType?: TripSessionType } | undefined,
   { rejectValue: string }
->('attendant/fetchDashboard', async (_, { rejectWithValue }) => {
+>('attendant/fetchDashboard', async (arg, { rejectWithValue }) => {
   try {
-    return await attendantApi.getDashboard();
+    return await attendantApi.getDashboard(arg?.tripType);
   } catch (err) {
     return rejectWithValue(
       err instanceof Error ? err.message : 'Unable to load attendant data'
@@ -97,16 +107,28 @@ export const updateStudentAttendanceThunk = createAsyncThunk<
     summary: AttendanceSummary;
     message: string;
   },
-  { studentId: number; status: BoardingStatus; absentReason?: string },
+  {
+    studentId: number;
+    status: BoardingStatus;
+    absentReason?: string;
+    tripType?: TripSessionType;
+    dropStopName?: string;
+    receiverName?: string;
+  },
   { rejectValue: string }
 >(
   'attendant/updateStudentAttendance',
-  async ({ studentId, status, absentReason }, { rejectWithValue }) => {
+  async (
+    { studentId, status, absentReason, tripType, dropStopName, receiverName },
+    { rejectWithValue }
+  ) => {
     try {
       const res = await attendantApi.updateStudentAttendance(
         studentId,
         status,
-        absentReason
+        absentReason,
+        tripType,
+        dropStopName || receiverName ? { dropStopName, receiverName } : undefined
       );
       return {
         studentId,
@@ -129,17 +151,20 @@ export const bulkAttendanceThunk = createAsyncThunk<
     students: AttendantStudent[];
     summary: AttendanceSummary;
   },
-  { action: 'board_stop' | 'drop_all'; stopId?: number },
+  { action: 'board_stop' | 'board_all' | 'drop_all'; stopId?: number; tripType?: TripSessionType },
   { rejectValue: string }
->('attendant/bulkAttendance', async ({ action, stopId }, { rejectWithValue }) => {
-  try {
-    return await attendantApi.bulkAttendance(action, stopId);
-  } catch (err) {
-    return rejectWithValue(
-      err instanceof Error ? err.message : 'Unable to perform bulk attendance update'
-    );
+>(
+  'attendant/bulkAttendance',
+  async ({ action, stopId, tripType }, { rejectWithValue }) => {
+    try {
+      return await attendantApi.bulkAttendance(action, stopId, tripType);
+    } catch (err) {
+      return rejectWithValue(
+        err instanceof Error ? err.message : 'Unable to perform bulk attendance update'
+      );
+    }
   }
-});
+);
 
 export const fetchSosListThunk = createAsyncThunk<
   SosIncident[],
@@ -216,6 +241,7 @@ const attendantSlice = createSlice({
         state.loading = false;
         state.refreshing = false;
         state.error = null;
+        state.tripType = action.payload.tripType;
         state.assignedTrip = action.payload.assignedTrip;
         state.stops = action.payload.stops;
         state.students = action.payload.students;

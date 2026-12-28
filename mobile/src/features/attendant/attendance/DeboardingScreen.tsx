@@ -8,6 +8,7 @@ import { AppButton } from '../../../shared/components/UI';
 import {
   BannerTone,
   CallParentChip,
+  isRequestForTripType,
   ScreenTopBar,
   StatusBanner,
   StudentStatusBadge,
@@ -21,6 +22,7 @@ export function DeboardingScreen() {
   const theme = ROLE_THEMES.attendant;
   const navigation = useNavigation<NavProp>();
   const {
+    tripType,
     assignedTrip,
     students,
     summary,
@@ -32,19 +34,22 @@ export function DeboardingScreen() {
     deboardAllBoarded,
   } = useAttendant();
 
+  const isMorning = tripType === 'morning_pickup';
+
   const todayStopChangeByStudent = useMemo(() => {
     const map = new Map<number, (typeof requests)[number]>();
     for (const req of requests) {
       if (
         req.type === 'pickup_change' &&
         req.isToday &&
+        isRequestForTripType(req.tripsAffected, tripType) &&
         (req.status === 'approved' || req.status === 'confirmed')
       ) {
         map.set(req.studentId, req);
       }
     }
     return map;
-  }, [requests]);
+  }, [requests, tripType]);
 
   const [bulkBusy, setBulkBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ message: string; tone: BannerTone } | null>(null);
@@ -73,12 +78,27 @@ export function DeboardingScreen() {
     }
   };
 
-  const handleDeboard = async (studentId: number) => {
+  const handleDeboard = async (studentId: number, fallbackStopName: string) => {
     try {
       setError(null);
       setFeedback(null);
-      await markStudentStatus(studentId, 'dropped');
-      setFeedback({ message: 'Student marked as deboarded.', tone: 'info' });
+      const stopChange = todayStopChangeByStudent.get(studentId);
+      const dropStopName = isMorning
+        ? 'School Campus'
+        : stopChange?.temporaryStop || fallbackStopName;
+      const receiverName = !isMorning
+        ? stopChange?.authorizedReceiver || undefined
+        : undefined;
+      await markStudentStatus(studentId, 'dropped', undefined, {
+        dropStopName,
+        receiverName,
+      });
+      setFeedback({
+        message: isMorning
+          ? 'Student marked dropped at school.'
+          : 'Student marked as deboarded.',
+        tone: 'info',
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to update deboarding status');
     }
@@ -93,7 +113,7 @@ export function DeboardingScreen() {
         }
       >
         <ScreenTopBar
-          title="Deboarding Verification"
+          title={isMorning ? 'School Drop-Off' : 'Deboarding Verification'}
           subtitle={
             assignedTrip
               ? `${assignedTrip.busCode} • ${summary.boarded} on bus • ${summary.dropped} dropped`
@@ -108,7 +128,11 @@ export function DeboardingScreen() {
         {boardedStudents.length > 0 ? (
           <View style={{ marginBottom: 14 }}>
             <AppButton
-              title={`Deboard All on Bus (${boardedStudents.length})`}
+              title={
+                isMorning
+                  ? `Drop All at School (${boardedStudents.length})`
+                  : `Deboard All on Bus (${boardedStudents.length})`
+              }
               color={COLORS.info}
               loading={bulkBusy}
               onPress={handleBulkDeboard}
@@ -152,9 +176,11 @@ export function DeboardingScreen() {
                   <TouchableOpacity
                     disabled={busy}
                     style={[styles.deboardBtn, { backgroundColor: COLORS.info }]}
-                    onPress={() => handleDeboard(student.id)}
+                    onPress={() => handleDeboard(student.id, student.stopName)}
                   >
-                    <Text style={styles.deboardBtnText}>Mark Deboarded (Dropped)</Text>
+                    <Text style={styles.deboardBtnText}>
+                      {isMorning ? 'Dropped at School' : 'Mark Deboarded (Dropped)'}
+                    </Text>
                   </TouchableOpacity>
                 </View>
               </View>

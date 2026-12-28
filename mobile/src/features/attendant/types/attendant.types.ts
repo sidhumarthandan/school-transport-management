@@ -1,4 +1,5 @@
 export type BoardingStatus = 'pending' | 'boarded' | 'dropped' | 'absent';
+export type TripSessionType = 'morning_pickup' | 'afternoon_drop';
 
 export interface AssignedTrip {
   id: number;
@@ -66,6 +67,8 @@ export interface SosIncident {
 
 export interface StaffDashboardResponse {
   assignedTrip: AssignedTrip | null;
+  tripType: TripSessionType;
+  defaultTripType: TripSessionType;
   stops: RouteStop[];
   students: AttendantStudent[];
   summary: AttendanceSummary;
