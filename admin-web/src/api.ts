@@ -44,3 +44,85 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   }
   return data as T;
 }
+
+export interface SosIncident {
+  id: number;
+  severity: 'sos' | 'high' | 'medium';
+  title: string;
+  description: string | null;
+  busCode: string | null;
+  status: 'open' | 'resolved';
+  createdAt: string;
+  resolvedAt: string | null;
+  resolutionNote: string | null;
+  reporterName: string;
+  reporterPhone: string | null;
+  reporterEmail: string | null;
+  reporterRole: string | null;
+  registrationNumber: string | null;
+  routeCode: string | null;
+  routeName: string | null;
+  currentLat: number | null;
+  currentLng: number | null;
+  nextStopName: string | null;
+  tripType: string | null;
+  driverName: string | null;
+  driverPhone: string | null;
+  attendantName: string | null;
+  attendantPhone: string | null;
+  boardedCount: number | null;
+}
+
+export interface SosListResponse {
+  incidents: SosIncident[];
+  emergencyPhone: string;
+}
+
+export function fetchSosIncidents() {
+  return apiFetch<SosListResponse>('/api/transport/sos');
+}
+
+export function resolveSosIncident(id: number, note?: string) {
+  return apiFetch<{ message: string }>(`/api/transport/sos/${id}/resolve`, {
+    method: 'PATCH',
+    body: JSON.stringify(note ? { note } : {}),
+  });
+}
+
+export function deleteSosIncident(id: number) {
+  return apiFetch<{ message: string }>(`/api/transport/sos/${id}`, {
+    method: 'DELETE',
+  });
+}
+
+export function notifyParentsForSos(id: number) {
+  return apiFetch<{ message: string }>(`/api/transport/sos/${id}/notify-parents`, {
+    method: 'POST',
+  });
+}
+
+export interface EmergencyContact {
+  id: number;
+  label: string;
+  phone: string;
+}
+
+export function fetchEmergencyContacts() {
+  return apiFetch<{ contacts: EmergencyContact[] }>('/api/transport/emergency-contacts');
+}
+
+export function createEmergencyContact(payload: { label: string; phone: string }) {
+  return apiFetch<{ message: string; contact: EmergencyContact }>(
+    '/api/transport/emergency-contacts',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export function deleteEmergencyContact(id: number) {
+  return apiFetch<{ message: string }>(`/api/transport/emergency-contacts/${id}`, {
+    method: 'DELETE',
+  });
+}

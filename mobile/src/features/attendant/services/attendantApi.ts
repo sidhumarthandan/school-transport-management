@@ -51,4 +51,29 @@ export const attendantApi = {
     apiRequest<{ message: string }>(`/api/transport/sos/${incidentId}/resolve`, {
       method: 'PATCH',
     }),
+
+  deleteSos: (incidentId: number) =>
+    apiRequest<{ message: string }>(`/api/transport/sos/${incidentId}`, {
+      method: 'DELETE',
+    }),
+
+  updateTripStatus: (payload: {
+    status?: 'scheduled' | 'in_progress' | 'completed';
+    tripType?: 'morning_pickup' | 'evening_drop';
+    nextStopName?: string;
+    delayMinutes?: number;
+  }) =>
+    apiRequest<{
+      message: string;
+      status: string;
+      tripType: string;
+      nextStopName: string;
+      delayMinutes: number;
+    }>(
+      '/api/transport/trip/status',
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      }
+    ),
 };

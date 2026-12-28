@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, ROLE_THEMES } from '../../../core/theme/colors';
 import { AppButton } from '../../../shared/components/UI';
+import { AppThemeColors, useAppPreferences } from '../../../store/appPreferencesStore';
 import {
   callPhoneNumber,
   ScreenTopBar,
@@ -16,7 +16,9 @@ import { AttendantStackParamList, BoardingStatus } from '../types/attendant.type
 type Props = NativeStackScreenProps<AttendantStackParamList, 'StudentDetails'>;
 
 export function StudentDetailsScreen({ route, navigation }: Props) {
-  const theme = ROLE_THEMES.attendant;
+  const { colors, language } = useAppPreferences();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const isTa = language === 'ta';
   const { students, assignedTrip, mutatingId, markStudentStatus } = useAttendant();
   const [feedback, setFeedback] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -27,9 +29,11 @@ export function StudentDetailsScreen({ route, navigation }: Props) {
     return (
       <SafeAreaView style={styles.safe} edges={['top']}>
         <View style={styles.container}>
-          <ScreenTopBar title="Student Details" onBack={() => navigation.goBack()} />
+          <ScreenTopBar title={isTa ? 'மாணவர் விவரம்' : 'Student Details'} onBack={() => navigation.goBack()} />
           <View style={styles.card}>
-            <Text style={styles.mutedText}>Student record not found.</Text>
+            <Text style={styles.mutedText}>
+              {isTa ? 'மாணவர் தகவல் கிடைக்கவில்லை.' : 'Student record not found.'}
+            </Text>
           </View>
         </View>
       </SafeAreaView>
@@ -58,7 +62,7 @@ export function StudentDetailsScreen({ route, navigation }: Props) {
           onBack={() => navigation.goBack()}
         />
 
-        <View style={[styles.heroCard, { borderColor: `${theme.accent}55` }]}>
+        <View style={[styles.heroCard, { borderColor: `${colors.amber}55` }]}>
           <View style={styles.rowBetween}>
             <View style={{ flex: 1, paddingRight: 8 }}>
               <Text style={styles.studentName}>{student.fullName}</Text>
@@ -101,20 +105,20 @@ export function StudentDetailsScreen({ route, navigation }: Props) {
           <View style={styles.contactActions}>
             {student.parentPhone ? (
               <TouchableOpacity
-                style={[styles.contactBtn, { backgroundColor: COLORS.successBg, borderColor: `${COLORS.success}66` }]}
+                style={[styles.contactBtn, { backgroundColor: colors.successBg, borderColor: `${colors.success}66` }]}
                 onPress={() => callPhoneNumber(student.parentPhone)}
               >
-                <Ionicons name="call" size={16} color={COLORS.success} />
+                <Ionicons name="call" size={16} color={colors.success} />
                 <Text style={[styles.contactBtnText, { color: '#6EE7B7' }]}>Call Parent</Text>
               </TouchableOpacity>
             ) : null}
 
             {student.parentEmail ? (
               <TouchableOpacity
-                style={[styles.contactBtn, { backgroundColor: COLORS.infoBg, borderColor: `${COLORS.info}66` }]}
+                style={[styles.contactBtn, { backgroundColor: colors.infoBg, borderColor: `${colors.info}66` }]}
                 onPress={() => Linking.openURL(`mailto:${student.parentEmail}`).catch(() => {})}
               >
-                <Ionicons name="mail" size={16} color={COLORS.info} />
+                <Ionicons name="mail" size={16} color={colors.info} />
                 <Text style={[styles.contactBtnText, { color: '#93C5FD' }]}>Email Parent</Text>
               </TouchableOpacity>
             ) : null}
@@ -147,32 +151,33 @@ export function StudentDetailsScreen({ route, navigation }: Props) {
           </View>
         </View>
 
+        {!route.params.readOnly ? (
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Quick Attendance Actions</Text>
           <View style={{ gap: 10 }}>
             <AppButton
-              title="Mark Boarded"
-              color={COLORS.success}
+              title={isTa ? 'ஏறியதாக குறி' : 'Mark Boarded'}
+              color={colors.success}
               loading={busy}
               onPress={() => updateStatus('boarded')}
             />
             <AppButton
-              title="Mark Deboarded (Dropped)"
-              color={COLORS.info}
+              title={isTa ? 'இறங்கியதாக குறி' : 'Mark Deboarded (Dropped)'}
+              color={colors.info}
               loading={busy}
               onPress={() => updateStatus('dropped')}
             />
             <AppButton
-              title="Mark Absent"
-              color={COLORS.danger}
+              title={isTa ? 'விடுப்பு என குறி' : 'Mark Absent'}
+              color={colors.danger}
               variant="outline"
               loading={busy}
               onPress={() => updateStatus('absent', 'Marked absent from student details')}
             />
             {student.boardingStatus !== 'pending' ? (
               <AppButton
-                title="Reset to Pending"
-                color={COLORS.warning}
+                title={isTa ? 'காத்திருப்புக்கு மாற்று' : 'Reset to Pending'}
+                color={colors.warning}
                 variant="outline"
                 loading={busy}
                 onPress={() => updateStatus('pending')}
@@ -180,12 +185,14 @@ export function StudentDetailsScreen({ route, navigation }: Props) {
             ) : null}
           </View>
         </View>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (COLORS: AppThemeColors) =>
+  StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLORS.bg },
   container: { padding: 16, paddingBottom: 32 },
   heroCard: {

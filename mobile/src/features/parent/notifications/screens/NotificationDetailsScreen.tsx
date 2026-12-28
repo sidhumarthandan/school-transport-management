@@ -54,7 +54,9 @@ export function NotificationDetailsScreen() {
         />
 
         <Text style={styles.title}>{alert.title}</Text>
-        <Text style={styles.message}>{alert.message}</Text>
+        {alert.message && alert.message.trim() !== alert.title.trim() ? (
+          <Text style={styles.message}>{alert.message}</Text>
+        ) : null}
 
         <View style={styles.divider} />
 

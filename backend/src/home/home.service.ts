@@ -273,15 +273,30 @@ export class HomeService {
       };
     });
 
-    const [alerts, schoolRows] = await Promise.all([
-      this.db.query<RowDataPacket[]>(PARENT_HOME_QUERIES.PARENT_ALERTS, [
-        schoolId,
-        ALERT_TARGETS.PARENT,
-        ALERT_TARGETS.ALL,
-        PARENT_HOME_LIMITS.RECENT_ALERTS,
-      ]),
+    const childBusCodes = new Set(
+      children.map((c) => c.busCode).filter((b): b is string => Boolean(b))
+    );
+
+    const [rawAlerts, schoolRows] = await Promise.all([
+      this.db.query<RowDataPacket[]>(
+        `SELECT id, title, message, severity, bus_code AS busCode, created_at AS createdAt
+         FROM alerts
+         WHERE school_id = ? AND role_target IN (?, ?)
+         ORDER BY id DESC
+         LIMIT ?`,
+        [
+          schoolId,
+          ALERT_TARGETS.PARENT,
+          ALERT_TARGETS.ALL,
+          PARENT_HOME_LIMITS.RECENT_ALERTS * 3,
+        ]
+      ),
       this.db.query<RowDataPacket[]>(PARENT_HOME_QUERIES.SCHOOL_EMERGENCY_PHONE, [schoolId]),
     ]);
+
+    const alerts = rawAlerts
+      .filter((a) => !a.busCode || childBusCodes.has(String(a.busCode)))
+      .slice(0, PARENT_HOME_LIMITS.RECENT_ALERTS);
 
     return {
       role: USER_ROLES.PARENT,

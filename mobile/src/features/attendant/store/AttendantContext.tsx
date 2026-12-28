@@ -5,6 +5,7 @@ import {
   AttendanceSummary,
   AttendantStudent,
   BoardingStatus,
+  EmergencyContact,
   RouteStop,
   SosIncident,
 } from '../types/attendant.types';
@@ -16,6 +17,7 @@ interface AttendantContextValue {
   summary: AttendanceSummary;
   incidents: SosIncident[];
   emergencyPhone: string;
+  emergencyContacts: EmergencyContact[];
   loading: boolean;
   refreshing: boolean;
   mutatingId: number | null;
@@ -34,6 +36,7 @@ interface AttendantContextValue {
     severity?: 'sos' | 'high' | 'medium';
   }) => Promise<string>;
   resolveSos: (incidentId: number) => Promise<void>;
+  deleteSos: (incidentId: number) => Promise<void>;
 }
 
 const EMPTY_SUMMARY: AttendanceSummary = {
@@ -53,6 +56,7 @@ export function AttendantProvider({ children }: { children: React.ReactNode }) {
   const [summary, setSummary] = useState<AttendanceSummary>(EMPTY_SUMMARY);
   const [incidents, setIncidents] = useState<SosIncident[]>([]);
   const [emergencyPhone, setEmergencyPhone] = useState('');
+  const [emergencyContacts, setEmergencyContacts] = useState<EmergencyContact[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [mutatingId, setMutatingId] = useState<number | null>(null);
@@ -71,6 +75,7 @@ export function AttendantProvider({ children }: { children: React.ReactNode }) {
       setSummary(data.summary);
       setIncidents(data.incidents);
       setEmergencyPhone(data.emergencyPhone);
+      setEmergencyContacts(data.emergencyContacts || []);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load attendant data');
     } finally {
@@ -138,6 +143,11 @@ export function AttendantProvider({ children }: { children: React.ReactNode }) {
     );
   }, []);
 
+  const deleteSos = useCallback(async (incidentId: number) => {
+    await attendantApi.deleteSos(incidentId);
+    setIncidents((prev) => prev.filter((item) => item.id !== incidentId));
+  }, []);
+
   return (
     <AttendantContext.Provider
       value={{
@@ -147,6 +157,7 @@ export function AttendantProvider({ children }: { children: React.ReactNode }) {
         summary,
         incidents,
         emergencyPhone,
+        emergencyContacts,
         loading,
         refreshing,
         mutatingId,
@@ -157,6 +168,7 @@ export function AttendantProvider({ children }: { children: React.ReactNode }) {
         deboardAllBoarded,
         sendSos,
         resolveSos,
+        deleteSos,
       }}
     >
       {children}

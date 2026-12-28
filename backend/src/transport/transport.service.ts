@@ -69,12 +69,12 @@ export class TransportService {
               t.next_stop_name AS nextStopName, t.delay_minutes AS delayMinutes,
               r.code AS routeCode, r.name AS routeName,
               v.bus_code AS busCode, v.registration_number AS registrationNumber,
-              drv.full_name AS driverName, drv.phone AS driverPhone,
+              trip_drv.full_name AS driverName, trip_drv.phone AS driverPhone,
               att.full_name AS attendantName, att.phone AS attendantPhone
        FROM trips t
        JOIN routes r ON r.id = t.route_id
        JOIN vehicles v ON v.id = t.vehicle_id
-       LEFT JOIN users drv ON drv.id = t.driver_id
+       LEFT JOIN users trip_drv ON trip_drv.id = t.driver_id
        LEFT JOIN users att ON att.id = t.attendant_id
        WHERE ${whereClause}
        ORDER BY FIELD(t.status, 'in_progress', 'delayed', 'scheduled', 'completed'), t.id DESC
@@ -150,10 +150,11 @@ export class TransportService {
       this.loadRouteStudents(user.schoolId, trip.routeId),
       this.db.query<RowDataPacket[]>(
         `SELECT i.id, i.severity, i.title, i.description, i.bus_code AS busCode,
-                i.status, i.created_at AS createdAt, u.full_name AS reporterName
+                i.status, i.created_at AS createdAt, i.resolution_note AS resolutionNote,
+                u.full_name AS reporterName
          FROM incidents i
          JOIN users u ON u.id = i.reported_by
-         WHERE i.school_id = ? AND (i.trip_id = ? OR i.bus_code = ?)
+         WHERE i.school_id = ? AND (i.trip_id = ? OR i.bus_code = ?) AND i.deleted_at IS NULL
          ORDER BY i.id DESC
          LIMIT 15`,
         [user.schoolId, trip.id, trip.busCode]
@@ -167,6 +168,10 @@ export class TransportService {
       summary: roster.summary,
       incidents,
       emergencyPhone: schoolRow?.emergencyPhone || '',
+      emergencyContacts: await this.db.query<RowDataPacket[]>(
+        'SELECT id, label, phone FROM emergency_contacts WHERE school_id = ? ORDER BY id ASC',
+        [user.schoolId]
+      ),
     };
   }
 
@@ -318,12 +323,27 @@ export class TransportService {
 
     const incidents = await this.db.query<RowDataPacket[]>(
       `SELECT i.id, i.severity, i.title, i.description, i.bus_code AS busCode,
-              i.status, i.created_at AS createdAt, u.full_name AS reporterName
+              i.status, i.created_at AS createdAt, i.resolution_note AS resolutionNote,
+              u.full_name AS reporterName, u.phone AS reporterPhone,
+              u.email AS reporterEmail, u.role AS reporterRole,
+              v.registration_number AS registrationNumber,
+              r.code AS routeCode, r.name AS routeName,
+              v.latitude AS currentLat, v.longitude AS currentLng,
+              t.next_stop_name AS nextStopName, t.trip_type AS tripType,
+              trip_drv.full_name AS driverName, trip_drv.phone AS driverPhone,
+              att.full_name AS attendantName, att.phone AS attendantPhone,
+              (SELECT COUNT(*) FROM students s
+               WHERE s.route_id = r.id AND s.boarding_status = 'boarded') AS boardedCount
        FROM incidents i
        JOIN users u ON u.id = i.reported_by
-       WHERE ${where}
+       LEFT JOIN trips t ON t.id = i.trip_id
+       LEFT JOIN routes r ON r.id = t.route_id
+       LEFT JOIN vehicles v ON v.id = t.vehicle_id OR (t.vehicle_id IS NULL AND v.bus_code = i.bus_code AND v.school_id = i.school_id)
+       LEFT JOIN users trip_drv ON trip_drv.id = t.driver_id
+       LEFT JOIN users att ON att.id = t.attendant_id
+       WHERE ${where} AND i.deleted_at IS NULL
        ORDER BY i.id DESC
-       LIMIT 20`,
+       LIMIT 50`,
       params
     );
 
@@ -386,20 +406,142 @@ export class TransportService {
     };
   }
 
-  async resolveSos(user: AuthTokenPayload, rawId: string) {
+  async resolveSos(user: AuthTokenPayload, rawId: string, rawNote?: string) {
     const id = Number(rawId);
     if (!Number.isInteger(id) || id <= 0) {
       throw new BadRequestException('Invalid incident ID');
     }
 
+    const note = typeof rawNote === 'string' && rawNote.trim() ? rawNote.trim().slice(0, 255) : null;
+
     const res = await this.db.execute(
-      "UPDATE incidents SET status = 'resolved' WHERE id = ? AND school_id = ?",
-      [id, user.schoolId]
+      "UPDATE incidents SET status = 'resolved', resolution_note = COALESCE(?, resolution_note) WHERE id = ? AND school_id = ?",
+      [note, id, user.schoolId]
     );
     if (res.affectedRows === 0) {
       throw new NotFoundException('Incident not found');
     }
 
     return { message: 'Incident marked as resolved.' };
+  }
+
+  async deleteSos(user: AuthTokenPayload, rawId: string) {
+    const id = Number(rawId);
+    if (!Number.isInteger(id) || id <= 0) {
+      throw new BadRequestException('Invalid incident ID');
+    }
+
+    const isAdmin = user.role === 'admin';
+    const sql = isAdmin
+      ? 'UPDATE incidents SET deleted_at = NOW() WHERE id = ? AND school_id = ? AND deleted_at IS NULL'
+      : 'UPDATE incidents SET deleted_at = NOW() WHERE id = ? AND school_id = ? AND reported_by = ? AND deleted_at IS NULL';
+    const params = isAdmin ? [id, user.schoolId] : [id, user.schoolId, user.userId];
+
+    const res = await this.db.execute(sql, params);
+    if (res.affectedRows === 0) {
+      throw new NotFoundException('Incident not found or not permitted to delete');
+    }
+
+    return { message: 'SOS alert deleted.' };
+  }
+
+  async notifyParentsForSos(user: AuthTokenPayload, rawId: string) {
+    const id = Number(rawId);
+    if (!Number.isInteger(id) || id <= 0) {
+      throw new BadRequestException('Invalid incident ID');
+    }
+
+    const [incident] = await this.db.query<RowDataPacket[]>(
+      'SELECT id, title, description, bus_code AS busCode FROM incidents WHERE id = ? AND school_id = ? AND deleted_at IS NULL LIMIT 1',
+      [id, user.schoolId]
+    );
+    if (!incident) {
+      throw new NotFoundException('Incident not found');
+    }
+
+    const busLabel = incident.busCode ? ` (${incident.busCode})` : '';
+    await this.db.execute(
+      `INSERT INTO alerts (school_id, role_target, bus_code, title, message, severity)
+       VALUES (?, 'parent', ?, ?, ?, 'warning')`,
+      [
+        user.schoolId,
+        incident.busCode || null,
+        `Bus Update${busLabel}: ${incident.title}`,
+        incident.description || 'Please check live bus tracking for the latest status.',
+      ]
+    );
+
+    return { message: 'Parents notified.' };
+  }
+
+  async updateTripStatus(user: AuthTokenPayload, body: unknown) {
+    const schema = z.object({
+      status: z.enum(['scheduled', 'in_progress', 'completed']).optional(),
+      tripType: z.enum(['morning_pickup', 'evening_drop']).optional(),
+      nextStopName: z.string().trim().min(1).max(120).optional(),
+      delayMinutes: z.number().int().min(0).max(180).optional(),
+    });
+    const data = parseZod(schema, body, 'Invalid trip update payload');
+    const trip = await this.resolveAssignedTrip(user);
+    if (!trip) {
+      throw new NotFoundException('No assigned trip found');
+    }
+
+    const nextStatus = data.status ?? trip.status;
+    const nextType = data.tripType ?? trip.tripType;
+    const nextStop = data.nextStopName ?? trip.nextStopName;
+    const nextDelay = data.delayMinutes ?? trip.delayMinutes;
+
+    await this.db.execute(
+      'UPDATE trips SET status = ?, trip_type = ?, next_stop_name = ?, delay_minutes = ? WHERE id = ? AND school_id = ?',
+      [nextStatus, nextType, nextStop, nextDelay, trip.id, user.schoolId]
+    );
+
+    return {
+      message: 'Trip updated.',
+      status: nextStatus,
+      tripType: nextType,
+      nextStopName: nextStop,
+      delayMinutes: nextDelay,
+    };
+  }
+
+  async listEmergencyContacts(user: AuthTokenPayload) {
+    const contacts = await this.db.query<RowDataPacket[]>(
+      'SELECT id, label, phone, created_at AS createdAt FROM emergency_contacts WHERE school_id = ? ORDER BY id ASC',
+      [user.schoolId]
+    );
+    return { contacts };
+  }
+
+  async createEmergencyContact(user: AuthTokenPayload, body: unknown) {
+    const schema = z.object({
+      label: z.string().trim().min(2, 'Label is required').max(100),
+      phone: z.string().trim().min(3, 'Phone is required').max(40),
+    });
+    const data = parseZod(schema, body, 'Invalid emergency contact');
+    const res = await this.db.execute(
+      'INSERT INTO emergency_contacts (school_id, label, phone) VALUES (?, ?, ?)',
+      [user.schoolId, data.label, data.phone]
+    );
+    return {
+      message: 'Emergency contact added.',
+      contact: { id: res.insertId, label: data.label, phone: data.phone },
+    };
+  }
+
+  async deleteEmergencyContact(user: AuthTokenPayload, rawId: string) {
+    const id = Number(rawId);
+    if (!Number.isInteger(id) || id <= 0) {
+      throw new BadRequestException('Invalid contact ID');
+    }
+    const res = await this.db.execute(
+      'DELETE FROM emergency_contacts WHERE id = ? AND school_id = ?',
+      [id, user.schoolId]
+    );
+    if (res.affectedRows === 0) {
+      throw new NotFoundException('Emergency contact not found');
+    }
+    return { message: 'Emergency contact deleted.' };
   }
 }

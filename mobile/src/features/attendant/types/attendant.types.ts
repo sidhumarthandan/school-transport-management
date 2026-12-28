@@ -61,7 +61,14 @@ export interface SosIncident {
   busCode: string | null;
   status: 'open' | 'resolved';
   createdAt: string;
+  resolutionNote?: string | null;
   reporterName: string;
+}
+
+export interface EmergencyContact {
+  id: number;
+  label: string;
+  phone: string;
 }
 
 export interface StaffDashboardResponse {
@@ -71,12 +78,13 @@ export interface StaffDashboardResponse {
   summary: AttendanceSummary;
   incidents: SosIncident[];
   emergencyPhone: string;
+  emergencyContacts?: EmergencyContact[];
 }
 
 export type AttendantStackParamList = {
   AttendantTabs: undefined;
   StudentList: undefined;
-  StudentDetails: { studentId: number };
+  StudentDetails: { studentId: number; readOnly?: boolean };
   Boarding: undefined;
   Deboarding: undefined;
   AttendanceSummary: undefined;

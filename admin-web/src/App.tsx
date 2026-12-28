@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Bus, Car, GraduationCap, LayoutDashboard, LogOut, ShieldCheck, Users } from 'lucide-react';
+import { AlertTriangle, Bus, Car, GraduationCap, LayoutDashboard, LogOut, Settings, ShieldCheck, Users } from 'lucide-react';
 import { apiFetch, AuthUser, tokenStore, VerificationInfo } from './api';
 import { AdminAuthView, ForceChangePasswordView } from './components/AuthPages';
 import { BusRoutesPage } from './components/bus-routes/BusRoutesPage';
 import { DashboardPage } from './components/DashboardPage';
 import { DriverManagementPage } from './components/drivers/DriverManagementPage';
+import { IncidentsPage } from './components/incidents/IncidentsPage';
+import { SettingsPage } from './components/settings/SettingsPage';
 import { StudentsPage } from './components/students/StudentsPage';
 import { UserManagementPage } from './components/UserManagementPage';
 
-type AdminTab = 'overview' | 'buses' | 'drivers' | 'students' | 'users';
+type AdminTab = 'overview' | 'buses' | 'drivers' | 'students' | 'incidents' | 'users' | 'settings';
 
 export function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -123,11 +125,25 @@ export function App() {
             Students
           </button>
           <button
+            className={`nav-item ${tab === 'incidents' ? 'active' : ''}`}
+            onClick={() => setTab('incidents')}
+          >
+            <AlertTriangle size={18} />
+            SOS & Incidents
+          </button>
+          <button
             className={`nav-item ${tab === 'users' ? 'active' : ''}`}
             onClick={() => setTab('users')}
           >
             <Users size={18} />
             User Management
+          </button>
+          <button
+            className={`nav-item ${tab === 'settings' ? 'active' : ''}`}
+            onClick={() => setTab('settings')}
+          >
+            <Settings size={18} />
+            Settings
           </button>
         </div>
 
@@ -153,6 +169,10 @@ export function App() {
           <DriverManagementPage />
         ) : tab === 'students' ? (
           <StudentsPage />
+        ) : tab === 'incidents' ? (
+          <IncidentsPage />
+        ) : tab === 'settings' ? (
+          <SettingsPage />
         ) : (
           <UserManagementPage currentUser={user} />
         )}
