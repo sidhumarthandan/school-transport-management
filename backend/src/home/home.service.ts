@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { RowDataPacket } from 'mysql2';
+import { getParentContact } from '../common/utils/parent-access.util';
 import { PARENT_HOME_LIMITS } from '../constants/api.constants';
 import { ALERT_TARGETS, TRIP_PRIORITY_ORDER, USER_ROLES } from '../constants/domain.constants';
 import { PARENT_HOME_QUERIES } from '../constants/homeQueries.constants';
@@ -209,12 +210,10 @@ export class HomeService {
   }
 
   async getParentHome(parentId: number, schoolId: number) {
-    const [parentUser] = await this.db.query<RowDataPacket[]>(
-      PARENT_HOME_QUERIES.PARENT_USER_CONTACT,
-      [parentId]
+    const { email: parentEmail, phone: parentPhone } = await getParentContact(
+      this.db,
+      parentId
     );
-    const parentEmail = parentUser?.email || '';
-    const parentPhone = parentUser?.phone || '';
 
     const childRows = await this.db.query<ParentChildRow[]>(
       PARENT_HOME_QUERIES.PARENT_CHILDREN_OVERVIEW,

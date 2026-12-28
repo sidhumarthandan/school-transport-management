@@ -1,10 +1,12 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
+import { useAppDispatch, useAppSelector } from '../../../store/hooks';
 import { useAuth } from '../../../store/authStore';
 import {
+  ActiveLeaveBanner,
   ChildSelectorBar,
   FreshnessBanner,
   LanguageToggle,
@@ -14,7 +16,15 @@ import {
   ParentStatusBadge,
   ThemeToggle,
 } from '../components/ParentPrimitives';
-import { useParent } from '../store/ParentContext';
+import { useParentTheme, useParentTranslation } from '../hooks/useParentUi';
+import { selectTodayConfirmedLeaveForSelectedChild } from '../store/slices/parentLeaveRequestsSlice';
+import {
+  fetchParentHome,
+  selectAlerts,
+  selectEffectiveConnectivity,
+  selectParentHomeStatus,
+  selectSelectedChild,
+} from '../store/slices/parentTrackingSlice';
 import { PARENT_RADIUS, ParentColors } from '../theme/parentTheme';
 import { ParentStackParamList } from '../types/parent.types';
 
@@ -22,19 +32,20 @@ type Nav = NativeStackNavigationProp<ParentStackParamList>;
 
 export function ParentHomeScreen() {
   const navigation = useNavigation<Nav>();
+  const dispatch = useAppDispatch();
   const { user } = useAuth();
-  const {
-    t,
-    colors,
-    selectedChild,
-    effectiveConnectivity,
-    alerts,
-    loading,
-    refreshing,
-    error,
-    refresh,
-  } = useParent();
+  const { t } = useParentTranslation();
+  const { colors } = useParentTheme();
+  const selectedChild = useAppSelector(selectSelectedChild);
+  const todayLeave = useAppSelector(selectTodayConfirmedLeaveForSelectedChild);
+  const effectiveConnectivity = useAppSelector(selectEffectiveConnectivity);
+  const alerts = useAppSelector(selectAlerts);
+  const { loading, refreshing, error } = useAppSelector(selectParentHomeStatus);
   const styles = useMemo(() => createStyles(colors), [colors]);
+
+  const refresh = useCallback(() => {
+    void dispatch(fetchParentHome({ schoolName: user?.schoolName || '', isRefresh: true }));
+  }, [dispatch, user?.schoolName]);
 
   const latestAlert = alerts[0] || null;
   const isOffline = effectiveConnectivity === 'offline';
@@ -76,6 +87,14 @@ export function ParentHomeScreen() {
           mode={effectiveConnectivity}
           lastUpdatedLabel={selectedChild.lastGpsAtLabel}
           showModePreview
+        />
+      ) : null}
+
+      {selectedChild && todayLeave ? (
+        <ActiveLeaveBanner
+          leave={todayLeave}
+          stopName={selectedChild.pickupStopName}
+          onManage={() => navigation.navigate('Requests', { childId: selectedChild.id })}
         />
       ) : null}
 

@@ -1,9 +1,7 @@
 import { apiRequest } from '../../../core/api/apiClient';
+import { ApiSuccessEnvelope, unwrapApiEnvelope } from '../../../core/api/unwrapApiEnvelope';
 import { API_ENDPOINTS } from '../../../core/constants/apiEndpoints';
-import {
-  BackendApiSuccessEnvelope,
-  BackendParentStop,
-} from '../data/parentDataMapper';
+import { BackendParentStop } from '../data/parentDataMapper';
 import {
   BusLocationPoint,
   ConnectivityMode,
@@ -14,6 +12,7 @@ import {
 export interface ChildTrackingPayload {
   childId: number;
   tripId: number | null;
+  tripStatus?: string | null;
   busCode: string | null;
   registrationNumber: string | null;
   gpsStatus: ConnectivityMode;
@@ -43,27 +42,20 @@ export interface ChildTripPayload {
   tripEvents: TripEventItem[];
 }
 
-function unwrapResponse<T>(response: BackendApiSuccessEnvelope<T> | T): T {
-  if (response && typeof response === 'object' && 'data' in response) {
-    return response.data;
-  }
-  return response;
-}
-
 export const parentTrackingApi = {
   async getChildTracking(childId: number): Promise<ChildTrackingPayload> {
     const res = await apiRequest<
-      BackendApiSuccessEnvelope<ChildTrackingPayload> | ChildTrackingPayload
+      ApiSuccessEnvelope<ChildTrackingPayload> | ChildTrackingPayload
     >(API_ENDPOINTS.PARENT.CHILD_TRACKING(childId));
-    return unwrapResponse(res);
+    return unwrapApiEnvelope(res);
   },
 
   async getChildTrip(childId: number, tripId?: number): Promise<ChildTripPayload> {
     const base = API_ENDPOINTS.PARENT.CHILD_TRIP(childId);
     const path = tripId ? `${base}?tripId=${encodeURIComponent(String(tripId))}` : base;
-    const res = await apiRequest<BackendApiSuccessEnvelope<ChildTripPayload> | ChildTripPayload>(
+    const res = await apiRequest<ApiSuccessEnvelope<ChildTripPayload> | ChildTripPayload>(
       path
     );
-    return unwrapResponse(res);
+    return unwrapApiEnvelope(res);
   },
 };

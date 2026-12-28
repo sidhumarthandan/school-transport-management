@@ -1,5 +1,6 @@
 export const USER_ROLES = {
   PARENT: 'parent',
+  ADMIN: 'admin',
 } as const;
 
 export const ALERT_TARGETS = {
@@ -68,4 +69,58 @@ export const PHONE_MASK_CONFIG = {
   VISIBLE_END_DIGITS: 4,
   MASK_CHAR: '•',
   MIN_DIGITS_TO_MASK: 6,
+} as const;
+
+export const DPDP_CONSENT_CONFIG = {
+  CURRENT_VERSION: '2025.1',
+  AUDIT_LOG_LIMIT: 10,
+  DEFAULT_WITHDRAW_REASON: 'Withdrawn by parent from Security & Consent Settings',
+  STATUSES: {
+    PENDING: 'pending',
+    ACCEPTED: 'accepted',
+    WITHDRAWN: 'withdrawn',
+  },
+  ACTIONS: {
+    ACCEPTED: 'accepted',
+    WITHDRAWN: 'withdrawn',
+  },
+} as const;
+
+export const TRANSPORT_REQUEST_TYPES = {
+  LEAVE: 'leave',
+  PICKUP_CHANGE: 'pickup_change',
+} as const;
+
+export const TRANSPORT_REQUEST_STATUSES = {
+  PENDING: 'pending',
+  CONFIRMED: 'confirmed',
+  APPROVED: 'approved',
+  REJECTED: 'rejected',
+  CANCELLED: 'cancelled',
+} as const;
+
+export const TRIPS_AFFECTED_OPTIONS = [
+  'Both',
+  'Morning Only',
+  'Afternoon Only',
+] as const;
+
+export const LEAVE_REQUEST_CONSTRAINTS = {
+  REASON_MIN_LENGTH: 5,
+  REASON_MAX_LENGTH: 255,
+  DATE_FORMAT_REGEX: /^\d{4}-\d{2}-\d{2}$/,
+} as const;
+
+export const STOP_CHANGE_CONSTRAINTS = {
+  TEMP_STOP_MIN_LENGTH: 3,
+  TEMP_STOP_MAX_LENGTH: 160,
+  RECEIVER_MIN_LENGTH: 4,
+  RECEIVER_MAX_LENGTH: 160,
+  REASON_MIN_LENGTH: 5,
+  REASON_MAX_LENGTH: 255,
+  REMARKS_MAX_LENGTH: 255,
+  REVIEW_DECISIONS: [
+    TRANSPORT_REQUEST_STATUSES.APPROVED,
+    TRANSPORT_REQUEST_STATUSES.REJECTED,
+  ] as const,
 } as const;

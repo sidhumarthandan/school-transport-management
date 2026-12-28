@@ -98,6 +98,12 @@ export const PARENT_TRANSLATIONS = {
     authorizedReceiver: 'Authorized Receiver Name & Phone',
     reasonLabel: 'Reason',
     submitRequest: 'Submit Request',
+    leaveInstantNote:
+      'Leave notices take effect immediately so your bus driver and attendant know not to wait at your stop.',
+    onLeaveTodayTitle: 'On Leave Today',
+    onLeaveTodayDesc: 'Driver & attendant are notified not to wait at',
+    manageLeaveCta: 'View / Cancel',
+    noRequestsText: 'No transport requests submitted yet.',
 
     // Emergency Contacts
     emergencyTitle: 'Emergency Contacts',
@@ -127,6 +133,43 @@ export const PARENT_TRANSLATIONS = {
     noTrackingBody:
       'Live bus tracking and route stops will appear here once a student linked to your account is assigned to a bus route.',
     refreshCta: 'Refresh',
+
+    // DPDP Parental Consent & Security
+    dpdpBadge: 'DPDP ACT 2023 • PARENTAL CONSENT',
+    dpdpTitle: 'Verifiable Parental Consent',
+    dpdpSubtitle:
+      'Under India’s Digital Personal Data Protection (DPDP) Act, 2023, please review and approve how your child’s school transport data is used.',
+    dpdpDataUsageTitle: 'Data Processed & Safety Promise',
+    dpdpDataUsageBody:
+      'We process your child’s name, class, assigned pickup/drop stop, boarding attendance, and school bus GPS location strictly for student safety and parent alerts. We never sell data or show ads.',
+    dpdpPurposeTrackingTitle: 'Live Bus GPS & Route Tracking',
+    dpdpPurposeTrackingSub: 'Displays assigned bus location, ETA, and stop timeline.',
+    dpdpPurposeAttendanceTitle: 'Boarding & Drop Attendance Verification',
+    dpdpPurposeAttendanceSub: 'Records daily pickup and drop-off verification timestamps.',
+    dpdpPurposeAlertsTitle: 'Delay, Arrival & Emergency Alerts',
+    dpdpPurposeAlertsSub: 'Sends stop-arrival, delay, and school transport safety notices.',
+    dpdpConfirmCheckbox:
+      'I confirm I am the parent/legal guardian and grant verifiable consent for school transport processing.',
+    dpdpAcceptCta: 'Accept & Continue',
+    dpdpGrievanceLabel: 'School Transport Data Grievance Desk',
+    dpdpRightsNote: 'You can review or withdraw consent anytime under Profile → Security & Consent.',
+    dpdpErrorConfirm: 'Please check the guardian confirmation box to continue.',
+    securityConsentTitle: 'Security & Consent',
+    securityConsentShortcut: 'Security & Consent (DPDP)',
+    consentStatusLabel: 'Consent Status',
+    consentVersionLabel: 'Policy Version',
+    consentGrantedAtLabel: 'Accepted On',
+    consentPurposesTitle: 'Transport Data & Safety Scope',
+    consentAuditTitle: 'Consent Activity Log',
+    consentWithdrawCta: 'Withdraw Parental Consent',
+    consentWithdrawConfirmTitle: 'Withdraw DPDP Consent?',
+    consentWithdrawConfirmBody:
+      'Withdrawing consent will immediately disable live bus tracking and student transport access until you grant consent again.',
+    consentWithdrawConfirmBtn: 'Withdraw',
+    consentCancelBtn: 'Cancel',
+    consentAcceptedBadge: 'Accepted',
+    consentWithdrawnBadge: 'Withdrawn',
+    consentPendingBadge: 'Pending',
   },
   ta: {
     tabHome: 'முகப்பு',
@@ -217,6 +260,12 @@ export const PARENT_TRANSLATIONS = {
     authorizedReceiver: 'அங்கீகரிக்கப்பட்ட பெறுநர் பெயர் & எண்',
     reasonLabel: 'காரணம்',
     submitRequest: 'கோரிக்கையை சமர்ப்பி',
+    leaveInstantNote:
+      'விடுப்பு அறிவிப்பு உடனடியாக அமலுக்கு வரும் — பேருந்து ஓட்டுநர் & உதவியாளருக்கு நேரடியாகத் தெரிவிக்கப்படும்.',
+    onLeaveTodayTitle: 'இன்று விடுப்பு',
+    onLeaveTodayDesc: 'இந்த நிறுத்தத்தில் காத்திருக்க வேண்டாம் என ஓட்டுநருக்கு தெரிவிக்கப்பட்டுள்ளது:',
+    manageLeaveCta: 'பார் / ரத்து',
+    noRequestsText: 'போக்குவரத்து கோரிக்கைகள் எதுவும் இல்லை.',
 
     emergencyTitle: 'அவசர தொடர்புகள்',
     emergencyOfflineBanner: 'ஆஃப்லைனிலும் வேலை செய்யும் — உடனடி அழைப்பு வசதி.',
@@ -243,6 +292,42 @@ export const PARENT_TRANSLATIONS = {
     noTrackingBody:
       'உங்கள் கணக்குடன் இணைக்கப்பட்ட மாணவருக்கு பேருந்து வழித்தடம் ஒதுக்கப்பட்டவுடன் நேரடி கண்காணிப்பு இங்கே தோன்றும்.',
     refreshCta: 'புதுப்பி',
+
+    dpdpBadge: 'DPDP சட்டம் 2023 • பெற்றோர் ஒப்புதல்',
+    dpdpTitle: 'பெற்றோர் சம்மதப் படிவம்',
+    dpdpSubtitle:
+      'இந்தியாவின் டிஜிட்டல் தனிப்பட்ட தரவு பாதுகாப்பு (DPDP) சட்டம் 2023-ன் கீழ், உங்கள் குழந்தையின் பள்ளி போக்குவரத்து தரவு பயன்பாட்டிற்கு ஒப்புதல் அளிக்கவும்.',
+    dpdpDataUsageTitle: 'சேகரிக்கப்படும் தரவு & பாதுகாப்பு உறுதி',
+    dpdpDataUsageBody:
+      'மாணவர் பெயர், வகுப்பு, நிறுத்தம், வருகை பதிவு மற்றும் பள்ளி பேருந்து GPS இடம் ஆகியவை மாணவர் பாதுகாப்பு மற்றும் பெற்றோர் அறிவிப்புகளுக்கு மட்டுமே பயன்படுத்தப்படும். மூன்றாம் தரப்பினருடன் பகிரப்படாது.',
+    dpdpPurposeTrackingTitle: 'நேரடி பேருந்து GPS & வழித்தட கண்காணிப்பு',
+    dpdpPurposeTrackingSub: 'பேருந்தின் இடம், வருகை நேரம் மற்றும் நிறுத்த நிலை காட்டப்படும்.',
+    dpdpPurposeAttendanceTitle: 'ஏறிய / இறங்கிய வருகை உறுதிப்படுத்தல்',
+    dpdpPurposeAttendanceSub: 'தினசரி பள்ளி பேருந்து வருகை நேரங்களை பதிவு செய்யும்.',
+    dpdpPurposeAlertsTitle: 'தாமதம், வருகை & அவசர அறிவிப்புகள்',
+    dpdpPurposeAlertsSub: 'நிறுத்த வருகை மற்றும் பள்ளி போக்குவரத்து அறிவிப்புகள் அனுப்பப்படும்.',
+    dpdpConfirmCheckbox:
+      'நான் பெற்றோர் / சட்டப்பூர்வ பாதுகாவலர் என்பதை உறுதிப்படுத்தி போக்குவரத்து தரவு செயலாக்கத்திற்கு ஒப்புதல் அளிக்கிறேன்.',
+    dpdpAcceptCta: 'ஒப்புக்கொண்டு தொடரவும்',
+    dpdpGrievanceLabel: 'பள்ளி போக்குவரத்து தரவு புகார் மையம்',
+    dpdpRightsNote: 'சுயவிவரம் → பாதுகாப்பு & ஒப்புதல் பகுதியில் எப்போது வேண்டுமானாலும் ஒப்புதலை திரும்பப் பெறலாம்.',
+    dpdpErrorConfirm: 'தொடர பெற்றோர் உறுதிப்படுத்தல் பெட்டியைத் தேர்ந்தெடுக்கவும்.',
+    securityConsentTitle: 'பாதுகாப்பு & ஒப்புதல்',
+    securityConsentShortcut: 'பாதுகாப்பு & ஒப்புதல் (DPDP)',
+    consentStatusLabel: 'ஒப்புதல் நிலை',
+    consentVersionLabel: 'கொள்கை பதிப்பு',
+    consentGrantedAtLabel: 'ஒப்புதல் தேதி',
+    consentPurposesTitle: 'போக்குவரத்து தரவு & பாதுகாப்பு நோக்கங்கள்',
+    consentAuditTitle: 'ஒப்புதல் செயல்பாட்டு பதிவு',
+    consentWithdrawCta: 'பெற்றோர் ஒப்புதலை திரும்பப் பெறு',
+    consentWithdrawConfirmTitle: 'DPDP ஒப்புதலை திரும்பப் பெறவா?',
+    consentWithdrawConfirmBody:
+      'ஒப்புதலைத் திரும்பப் பெற்றால், மீண்டும் ஒப்புதல் வழங்கும் வரை நேரடி பேருந்து கண்காணிப்பு நிறுத்தப்படும்.',
+    consentWithdrawConfirmBtn: 'திரும்பப் பெறு',
+    consentCancelBtn: 'ரத்து',
+    consentAcceptedBadge: 'ஒப்புக்கொள்ளப்பட்டது',
+    consentWithdrawnBadge: 'திரும்பப் பெறப்பட்டது',
+    consentPendingBadge: 'நிலுவையில்',
   },
 } as const;
 

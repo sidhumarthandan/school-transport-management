@@ -14,9 +14,26 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useParent } from '../store/ParentContext';
+import { useAppDispatch, useAppSelector } from '../../../store/hooks';
+import {
+  useParentTheme,
+  useParentTranslation,
+} from '../hooks/useParentUi';
+import {
+  selectConnectivityOverride,
+  setConnectivityOverride,
+  setSelectedChildId,
+} from '../store/slices/parentPreferencesSlice';
+import {
+  selectChildrenList,
+  selectSelectedChild,
+} from '../store/slices/parentTrackingSlice';
 import { PARENT_RADIUS, ParentColors } from '../theme/parentTheme';
-import { ConnectivityMode, ConnectivityOverride } from '../types/parent.types';
+import {
+  ConnectivityMode,
+  ConnectivityOverride,
+  TransportRequestItem,
+} from '../types/parent.types';
 
 export function ParentScreenContainer({
   children,
@@ -29,7 +46,7 @@ export function ParentScreenContainer({
   onRefresh?: () => void;
   noScroll?: boolean;
 }) {
-  const { colors } = useParent();
+  const { colors } = useParentTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   return (
@@ -72,7 +89,7 @@ export function ParentHeaderBar({
   onBack?: () => void;
   showLanguageToggle?: boolean;
 }) {
-  const { colors } = useParent();
+  const { colors } = useParentTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   return (
@@ -112,7 +129,7 @@ export function ParentButton({
   disabled?: boolean;
   icon?: keyof typeof Ionicons.glyphMap;
 }) {
-  const { colors } = useParent();
+  const { colors } = useParentTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const palette = {
@@ -169,7 +186,7 @@ export function ParentInput({
   style,
   ...props
 }: ParentInputProps) {
-  const { colors } = useParent();
+  const { colors } = useParentTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [focused, setFocused] = useState(false);
 
@@ -215,7 +232,7 @@ export function ParentStatusBadge({
   tone?: 'success' | 'warning' | 'error' | 'info' | 'navy' | 'neutral';
   dot?: boolean;
 }) {
-  const { colors } = useParent();
+  const { colors } = useParentTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const palette = {
@@ -248,7 +265,7 @@ export function ParentEmptyState({
   actionLabel?: string;
   onAction?: () => void;
 }) {
-  const { colors } = useParent();
+  const { colors } = useParentTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   return (
@@ -268,7 +285,8 @@ export function ParentEmptyState({
 }
 
 export function LanguageToggle() {
-  const { language, setLanguage, colors } = useParent();
+  const { language, setLanguage } = useParentTranslation();
+  const { colors } = useParentTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   return (
@@ -290,7 +308,8 @@ export function LanguageToggle() {
 }
 
 export function ThemeToggle({ compact = false }: { compact?: boolean }) {
-  const { themeMode, setThemeMode, colors, t } = useParent();
+  const { t } = useParentTranslation();
+  const { themeMode, setThemeMode, colors } = useParentTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   if (compact) {
@@ -344,7 +363,10 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
 }
 
 export function ChildSelectorBar() {
-  const { childrenList, selectedChild, setSelectedChildId, colors } = useParent();
+  const dispatch = useAppDispatch();
+  const childrenList = useAppSelector(selectChildrenList);
+  const selectedChild = useAppSelector(selectSelectedChild);
+  const { colors } = useParentTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   if (childrenList.length === 0) return null;
@@ -369,7 +391,7 @@ export function ChildSelectorBar() {
           <TouchableOpacity
             key={child.id}
             activeOpacity={0.85}
-            onPress={() => setSelectedChildId(child.id)}
+            onPress={() => dispatch(setSelectedChildId(child.id))}
             style={[styles.childCard, active && styles.childCardActive]}
           >
             <View style={styles.childCardTop}>
@@ -397,7 +419,10 @@ export function FreshnessBanner({
   lastUpdatedLabel: string;
   showModePreview?: boolean;
 }) {
-  const { t, connectivityOverride, setConnectivityOverride, colors } = useParent();
+  const dispatch = useAppDispatch();
+  const { t } = useParentTranslation();
+  const { colors } = useParentTheme();
+  const connectivityOverride = useAppSelector(selectConnectivityOverride);
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const options: { key: ConnectivityOverride; label: string }[] = [
@@ -440,7 +465,7 @@ export function FreshnessBanner({
               return (
                 <TouchableOpacity
                   key={opt.key}
-                  onPress={() => setConnectivityOverride(opt.key)}
+                  onPress={() => dispatch(setConnectivityOverride(opt.key))}
                   style={[styles.previewPill, active && styles.previewPillActive]}
                 >
                   <Text style={[styles.previewPillText, active && styles.previewPillTextActive]}>
@@ -452,6 +477,39 @@ export function FreshnessBanner({
           </View>
         </View>
       ) : null}
+    </View>
+  );
+}
+
+export function ActiveLeaveBanner({
+  leave,
+  stopName,
+  onManage,
+}: {
+  leave: TransportRequestItem;
+  stopName: string;
+  onManage: () => void;
+}) {
+  const { t } = useParentTranslation();
+  const { colors } = useParentTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+
+  return (
+    <View style={styles.leaveBanner}>
+      <View style={styles.leaveBannerIcon}>
+        <Ionicons name="calendar-outline" size={18} color={colors.info} />
+      </View>
+      <View style={styles.flex}>
+        <Text style={styles.leaveBannerTitle}>
+          {t('onLeaveTodayTitle')} • {leave.tripsAffected}
+        </Text>
+        <Text style={styles.leaveBannerBody}>
+          {t('onLeaveTodayDesc')} {stopName} ({leave.dateLabel}).
+        </Text>
+      </View>
+      <TouchableOpacity onPress={onManage} style={styles.leaveBannerAction}>
+        <Text style={styles.leaveBannerActionText}>{t('manageLeaveCta')}</Text>
+      </TouchableOpacity>
     </View>
   );
 }
@@ -749,5 +807,51 @@ const createStyles = (colors: ParentColors) =>
     emptyAction: {
       width: '100%',
       marginTop: 6,
+    },
+
+    leaveBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      backgroundColor: colors.infoBg,
+      borderColor: colors.infoBorder,
+      borderWidth: 1,
+      borderRadius: PARENT_RADIUS.md,
+      padding: 12,
+      marginBottom: 14,
+    },
+    leaveBannerIcon: {
+      width: 34,
+      height: 34,
+      borderRadius: 10,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.infoBorder,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    leaveBannerTitle: {
+      fontSize: 13,
+      fontWeight: '800',
+      color: colors.heading,
+    },
+    leaveBannerBody: {
+      fontSize: 12,
+      color: colors.textSecondary,
+      marginTop: 2,
+      lineHeight: 17,
+    },
+    leaveBannerAction: {
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: PARENT_RADIUS.pill,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.infoBorder,
+    },
+    leaveBannerActionText: {
+      fontSize: 11,
+      fontWeight: '800',
+      color: colors.info,
     },
   });

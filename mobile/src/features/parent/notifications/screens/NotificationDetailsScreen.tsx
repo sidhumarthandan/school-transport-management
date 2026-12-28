@@ -2,13 +2,15 @@ import React, { useEffect, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useAppDispatch, useAppSelector } from '../../../../store/hooks';
 import {
   ParentButton,
   ParentHeaderBar,
   ParentScreenContainer,
   ParentStatusBadge,
 } from '../../components/ParentPrimitives';
-import { useParent } from '../../store/ParentContext';
+import { useParentTheme, useParentTranslation } from '../../hooks/useParentUi';
+import { markAlertRead, selectAlerts } from '../../store/slices/parentTrackingSlice';
 import { PARENT_RADIUS, ParentColors } from '../../theme/parentTheme';
 import { ParentStackParamList } from '../../types/parent.types';
 
@@ -18,16 +20,19 @@ type Nav = NativeStackNavigationProp<ParentStackParamList>;
 export function NotificationDetailsScreen() {
   const navigation = useNavigation<Nav>();
   const route = useRoute<Route>();
-  const { t, colors, alerts, markAlertRead } = useParent();
+  const dispatch = useAppDispatch();
+  const { t } = useParentTranslation();
+  const { colors } = useParentTheme();
+  const alerts = useAppSelector(selectAlerts);
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const alert = alerts.find((a) => a.id === route.params.alertId) || alerts[0];
 
   useEffect(() => {
     if (alert?.unread) {
-      markAlertRead(alert.id);
+      dispatch(markAlertRead(alert.id));
     }
-  }, [alert?.id, alert?.unread, markAlertRead]);
+  }, [alert?.id, alert?.unread, dispatch]);
 
   if (!alert) {
     return (
